@@ -159,6 +159,12 @@ static void key(void *d, struct wl_keyboard *k, uint32_t serial, uint32_t time,
       case XKB_KEY_a:
         value = -XKB_KEY_Select;
         break;
+      case XKB_KEY_n:
+        value = -XKB_KEY_Down;
+        break;
+      case XKB_KEY_p:
+        value = -XKB_KEY_Up;
+        break;
       case XKB_KEY_u:
         value = -XKB_KEY_Clear;
         break;

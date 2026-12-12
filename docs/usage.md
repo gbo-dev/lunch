@@ -35,7 +35,8 @@ and the dismissed menu exits 1. Each menu toggles separately per display.
 
 | Keys | Action |
 | --- | --- |
-| ↑ / ↓, Page Up / Down | Move by a row or page |
+| ↓ / ↑ or Ctrl+N / Ctrl+P | Move to the next or previous result |
+| Page Up / Down | Move by a page |
 | ← / →, Home / End | Move the cursor. Ctrl+← / → jumps by word |
 | Shift with cursor movement, Ctrl+A | Extend the selection or select all |
 | Backspace / Delete, Ctrl+U | Delete the selection or one character, or clear the query |
@@ -74,8 +75,8 @@ power:
 ```
 
 **Compact mode.** Set `compact: true` to open app search with only the input.
-Type to search or press ↓ to reveal ranked apps. Clearing the query hides
-the list again. Enter does nothing while the list is hidden. The default
+Type to search or press ↓ or Ctrl+N to reveal ranked apps. Clearing the
+query hides the list again. Enter does nothing while the list is hidden. The default
 is `false`. Other menus always show their lists.
 
 Use a theme name or supply colors directly under `theme`. Omit it for Default.

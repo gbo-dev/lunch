@@ -214,6 +214,10 @@ def smoke():
           b"First\n", data=b"First\nSecond\n")
     check(["--dmenu"], [*down, *enter], "Blåbär 🍇\n".encode(),
           data="Orange\nBlåbär 🍇".encode())
+    next_row = ["-M", "ctrl", "n", "-m", "ctrl"]
+    prev_row = ["-M", "ctrl", "p", "-m", "ctrl"]
+    check(["--dmenu"], [*next_row, *next_row, *prev_row, *enter],
+          b"Beta\n", data=b"Alpha\nBeta\nGamma\n")
     check([], None, status=1)
     check([], cancel, status=1)
     root = Path(runtime)
@@ -285,7 +289,7 @@ def smoke():
             keys += down + enter
         check(["power"], keys, action, PATH=runtime)
     assert history.read_bytes() == previous
-    check([], [*down, *enter], **isolated)
+    check([], [*next_row, *enter], **isolated)
     assert list(json.loads(history.read_text())) == ["sample.desktop"]
     print("Picker, compact mode, toggle, ranking, application, theme and stubbed power checks passed")
 
