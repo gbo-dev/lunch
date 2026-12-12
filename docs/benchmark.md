@@ -1,0 +1,38 @@
+# Performance checks
+
+Use the [build dependencies](usage.md#build) plus Python 3, wtype, Sway
+linked against wlroots 0.20 and matching headers. Comparisons need Fuzzel.
+Run from the checkout. Generated files and CSVs go under `bench/out/`.
+
+| Recipe | Purpose |
+| --- | --- |
+| `just smoke` | Test keyboard input, toggling, ranking and desktop activation with temporary state and stubbed power commands |
+| `just bench-lunch` | Compare dmenu at 100, 1,000 and 10,000 rows in `lunch.csv` |
+| `just bench-apps` | Compare installed app menus with icons in `apps.csv`. Escape closes each menu |
+| `just bench` | Reproduce the original Go versus Zig experiment in `samples.csv`. Requires Zig |
+
+The language prototypes share a renderer and use bounded ASCII input.
+Use `just bench-report` for that experiment or
+`python bench/report.py bench/out/lunch.csv` for the current launcher.
+
+## Interpretation
+
+The harness runs private headless Sway at 1280 × 720 and 60 Hz. Each full
+comparison randomizes order, discards two warmups per variant, times 100
+launches and takes ten separate memory samples. Record versions, revision,
+display settings and raw samples when reporting results.
+
+We time startup from process creation and filtering from compositor key
+dispatch. Commit and Draw measure elapsed milliseconds until the compositor
+receives the first corresponding buffer. Start and Key include the wait for
+headless presentation. The millisecond budgets apply to buffer commits.
+
+Dmenu types `ter`, Backspace and Return. Lunch prefers `Terminal 00008`
+for `te`. Unsorted Fuzzel returns `Notes 00006`. Their typography, layout,
+matching and app order differ. Memory reports median PSS in MiB. The idle
+check observes ten seconds at 1,000 rows.
+
+Headless timing is a proxy. Verify the [budgets](requirements.md#performance-budgets)
+on the target compositor at its actual refresh rate with matched display
+settings. Measure first launches after login separately and check input
+during startup. Automated typing begins after the first frame.
