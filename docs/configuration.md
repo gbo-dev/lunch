@@ -76,16 +76,24 @@ configured theme name changes. Lunch respects `XDG_CONFIG_HOME` and `XDG_STATE_H
 
 ## Power menu
 
+Defaults for `lunch power`
+
 ```yaml
 power:
-  lock: [swaylock, -f]
   shutdown: [systemctl, poweroff]
   reboot: [systemctl, reboot]
-  logout: []  # Hide this action
 ```
 
-Use one list item per argument. No shell expansion. Missing commands are hidden.
-Lock runs immediately. Confirm other actions with ↓ then Enter.
+Lock and logout are opt-in. This example uses swaylock and niri.
 
-The first three commands are defaults. If omitted, logout runs
-`niri msg action quit --skip-confirmation` when `NIRI_SOCKET` is set and is hidden elsewhere.
+```yaml
+power:
+  lock: [swaylock]
+  logout: [niri, msg, action, quit]
+  reboot: []  # Hide Reboot
+```
+
+Omitted actions keep their defaults. Use one list item per argument.
+Lunch hides missing executables and skips shell expansion.
+
+Lock runs immediately. For other actions, press ↓ then Enter to confirm.

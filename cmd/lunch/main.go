@@ -65,18 +65,11 @@ func dmenu(cfg config) {
 
 func power(cfg config) {
 	cmd := cfg.Power
-	if cmd.Lock == nil {
-		cmd.Lock = []string{"swaylock", "-f"}
-	}
 	if cmd.Shutdown == nil {
 		cmd.Shutdown = []string{"systemctl", "poweroff"}
 	}
 	if cmd.Reboot == nil {
 		cmd.Reboot = []string{"systemctl", "reboot"}
-	}
-	// Only use a compositor-specific exit request inside its own session.
-	if cmd.Logout == nil && os.Getenv("NIRI_SOCKET") != "" {
-		cmd.Logout = []string{"niri", "msg", "action", "quit", "--skip-confirmation"}
 	}
 
 	actions := []struct {

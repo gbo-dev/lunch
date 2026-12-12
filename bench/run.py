@@ -279,7 +279,7 @@ def smoke():
     check([], [*themes, "configured", *enter], **isolated)
     assert saved.read_text().splitlines()[-1] == "selected: Configured"
     assert config_path.read_text() == original
-    for cmd in ("swaylock", "poweroff", "reboot", "niri"):
+    for cmd in ("swaylock", "poweroff", "reboot", "niri", "systemctl"):
         script = root / cmd
         script.write_text('#!/bin/sh\nprintf "%s\\n" "${0##*/}" "$@"\n')
         script.chmod(0o700)
@@ -291,7 +291,18 @@ def smoke():
             check(["power"], keys + enter, status=1, PATH=runtime)
             keys += down + enter
         check(["power"], keys, action, PATH=runtime)
+    # Installed session tools must not enable unconfigured actions.
+    config_path.write_text("{}\n")
+    env = dict(PATH=runtime, NIRI_SOCKET="test")
+    for query in ("lock", "logout"):
+        check(["power"], [query, *enter, *down, *enter, *cancel], status=1, **env)
+    for query, arg in (("shutdown", "poweroff"), ("reboot", "reboot")):
+        check(["power"], [query, *enter, *down, *enter],
+              f"systemctl\n{arg}\n".encode(), **env)
+    config_path.write_text("power:\n  reboot: []\n")
+    check(["power"], ["reboot", *enter, *down, *enter, *cancel], status=1, **env)
     assert history.read_bytes() == previous
+    config_path.write_text(original)
     check([], [*next_row, *enter], **isolated)
     assert list(json.loads(history.read_text())) == ["sample.desktop"]
     print("Picker, compact mode, toggle, ranking, application, theme and stubbed power checks passed")
