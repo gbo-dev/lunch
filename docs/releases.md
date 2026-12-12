@@ -2,11 +2,13 @@
 
 ## GitHub Actions
 
-Run [Package Linux archives](../.github/workflows/package.yml) from the Actions
-tab or use the GitHub CLI.
+Push your changes to `main`, then use the authenticated GitHub CLI to start
+[Package Linux archives](../.github/workflows/package.yml).
 
 ```sh
-gh workflow run package.yml -f version=v0.0.0-test
+just release v0.1.0
+# Or without just
+gh workflow run package.yml --ref main -f version=v0.1.0
 ```
 
 Each Ubuntu 26.04 runner tests a native build and verifies the extracted archive.
