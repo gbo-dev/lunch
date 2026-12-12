@@ -1,6 +1,6 @@
-# Lunch
+# L(a)unch
 
-A keyboard launcher for Linux. Requires a Wayland compositor with [layer-shell support](docs/install.md#runtime-requirements).
+A keyboard launcher for Linux and Wayland.
 
 Built for low latency and a small memory footprint. No daemon or background indexer.
 
@@ -10,4 +10,4 @@ Built for low latency and a small memory footprint. No daemon or background inde
 
 ![Lunch showing eight applications with Blender selected](docs/images/applications.png)
 
-*[Screenshot credits](docs/images/README.md)*
+[Screenshot credits](docs/images/README.md)
