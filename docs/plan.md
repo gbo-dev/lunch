@@ -6,9 +6,7 @@
 2. Verify first-key handling, cold starts and physical presentation on niri
    at the target refresh rate. Check terminal and D-Bus activation, desktop
    entry overrides and session power inhibitors outside the stubbed tests.
-3. Add a user-local install workflow once development no longer depends
-   on running the checkout directly.
-4. Evaluate the [extension proposal](adr/0002-extensions.md) with a real
+3. Evaluate the [extension proposal](adr/0002-extensions.md) with a real
    tool that outgrows plain dmenu input.
 
 ## Known limits

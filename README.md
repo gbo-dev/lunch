@@ -3,14 +3,14 @@
 A keyboard launcher for Linux and Wayland. Search installed apps, filter a
 list or open the power menu. No daemon or background indexer.
 
-Run `just build` with the [build dependencies](docs/usage.md#build).
-The executable is ready at `bin/lunch`.
+With the [build dependencies](docs/usage.md#build) installed, run `just install`
+to install or update `~/.local/bin/lunch`. Use `just build` for development.
 
 | Command | Behavior |
 | --- | --- |
-| `./bin/lunch` | Toggle application search, ranked by match quality and usage |
-| `./bin/lunch power` | Toggle the power menu |
-| `printf 'One\nTwo\n' \| ./bin/lunch --dmenu` | Print the selected line |
+| `lunch` | Toggle application search, ranked by match quality and usage |
+| `lunch power` | Toggle the power menu |
+| `printf 'One\nTwo\n' \| lunch --dmenu` | Print the selected line |
 
 Type to filter, ↑ and ↓ to select, Enter to accept, Escape to cancel.
 Search for **Change Theme** to preview and save a palette.

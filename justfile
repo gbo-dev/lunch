@@ -41,6 +41,10 @@ bindings:
 build: bindings
     go build -trimpath -ldflags="-s -w" -o bin/lunch ./cmd/lunch
 
+# Build and install Lunch for the current user
+install: build
+    install -Dm755 bin/lunch "$HOME/.local/bin/lunch"
+
 # Lunch installed applications, or pass power or --dmenu
 [positional-arguments]
 run *args: build

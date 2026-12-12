@@ -8,18 +8,26 @@ wayland-protocols. Native dependencies are Wayland, xkbcommon, fcft with
 text shaping, Pixman, GIO (gio-unix), libpng and resvg. App activation
 uses the `gio` executable.
 
-`just build` generates the protocol bindings and builds `bin/lunch`.
-Run `just` to list recipes, `just test` for Go tests or `just bindings`
-before using Go tools directly in a fresh checkout.
+| Command | Result |
+| --- | --- |
+| `just install` | Build and install or update `~/.local/bin/lunch` |
+| `just build` | Generate Wayland bindings and build `bin/lunch` in the checkout |
+| `just test` | Generate bindings and run Go tests |
+
+To use Go’s configured bin directory, run `just bindings` followed by
+`go install ./cmd/lunch`. A fresh checkout needs the generated bindings
+before Go can compile the native renderer.
 
 ## Shortcuts
 
-Bind the binary directly. Rebuilding updates both shortcuts. For example,
-inside niri's `binds` block, substitute the absolute path to your checkout.
+Use `lunch` if the install directory is on your compositor’s `PATH`.
+For development, substitute the absolute path to `bin/lunch` in your
+checkout so `just build` updates both shortcuts. The following example goes inside
+niri’s `binds` block.
 
 ```kdl
-Mod+Space repeat=false { spawn "/path/to/lunch/bin/lunch"; }
-Mod+Shift+Escape repeat=false { spawn "/path/to/lunch/bin/lunch" "power"; }
+Mod+Space repeat=false { spawn "lunch"; }
+Mod+Shift+Escape repeat=false { spawn "lunch" "power"; }
 ```
 
 Press the same shortcut again to dismiss. The second invocation exits 0
@@ -46,7 +54,7 @@ Remove `$XDG_STATE_HOME/lunch/usage.json` (default
 ## Dmenu
 
 ```sh
-fc-list --format='%{family[0]}\n' | sort -u | ./bin/lunch --dmenu
+fc-list --format='%{family[0]}\n' | sort -u | lunch --dmenu
 ```
 
 Provide finite, newline-separated input with lines shorter than 16 MiB.
