@@ -9,3 +9,5 @@ Built for low latency and a small memory footprint. No daemon or background inde
 ![Lunch Launcher in compact mode with the Default theme](docs/images/compact.png)
 
 ![Lunch showing eight applications with Blender selected](docs/images/applications.png)
+
+*[Screenshot credits](docs/images/README.md)*

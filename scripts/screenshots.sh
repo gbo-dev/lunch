@@ -25,7 +25,7 @@ app Blender blender
 app 'OBS Studio' com.obsproject.Studio
 app Godot godot
 app Helium helium
-app LocalSend localsend
+app Disks org.gnome.DiskUtility
 app Neovim nvim
 app Obsidian obsidian
 
