@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include "ui.h"
 #include "fractional.h"
+#include "icons.h"
 #include "layer.h"
 #include "viewport.h"
 #include <errno.h>
@@ -19,7 +20,6 @@
 #include <xkbcommon/xkbcommon-compose.h>
 #include <xkbcommon/xkbcommon.h>
 
-int draw_icon(pixman_image_t *, const char *, int, int, int);
 static struct wp_viewporter *viewporter;
 static struct wp_fractional_scale_manager_v1 *fractional;
 static double density = 1, unit;

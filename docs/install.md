@@ -12,16 +12,13 @@ Lunch needs Linux and a Wayland compositor that supports layer-shell
 | Text, rendering and icons | `libfcft.so.4`, `libpixman-1.so.0`, `libpng16.so.16` |
 | GLib | `libglib-2.0.so.0`, `libgio-2.0.so.0`, `libgobject-2.0.so.0` |
 
-**v0.1.0** also uses GLib’s `gio` command to open apps from desktop entries.
-Check with `gio help launch`. Current source builds call GIO directly.
-
 ## From a release
 
 Download the [latest archive](https://github.com/gbo-dev/lunch/releases/latest)
 and its matching `.sha256` file. Choose `amd64` for x86-64 or `arm64` for AArch64.
 
 ```sh
-name=lunch-v0.1.0-linux-amd64
+name=lunch-v0.1.1-linux-amd64
 sha256sum -c "$name.tar.gz.sha256"
 tar -xzf "$name.tar.gz"
 install -Dm755 "$name/lunch" "$HOME/.local/bin/lunch"
