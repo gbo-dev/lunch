@@ -1,17 +1,26 @@
 # Lunch Launcher
 
-A keyboard launcher for Linux. Open it, type a few letters, choose a result.
-The process exits when the menu closes. No background service.
+A keyboard launcher for Linux and Wayland. Search installed apps, filter a
+list or open the power menu. No daemon or background indexer.
 
-**Planning stage.** The proposed commands below describe the first release.
+Run `just build` with the [build dependencies](docs/usage.md#build).
+The executable is ready at `bin/lunch`.
 
-| Command | Purpose |
+| Command | Behavior |
 | --- | --- |
-| `lunch` | Find and open an installed application |
-| `lunch --dmenu` | Filter lines from stdin and print the selection |
-| `lunch power` | Lock, shut down, reboot or log out |
+| `./bin/lunch` | Toggle application search, ranked by match quality and usage |
+| `./bin/lunch power` | Toggle the power menu |
+| `printf 'One\nTwo\n' \| ./bin/lunch --dmenu` | Print the selected line |
 
-The first target is niri on Wayland. The first experiment is a Go menu
-measured against Fuzzel on the same desktop.
+Type to filter, ↑ and ↓ to select, Enter to accept, Escape to cancel.
+Search for **Change Theme** to preview and save a palette.
 
-[Design, milestones and benchmark plan](docs/plan.md)
+[Controls and configuration](docs/usage.md) · [Requirements](docs/requirements.md) · [Benchmarks](docs/benchmark.md) · [Open work](docs/plan.md)
+
+## Architecture decisions
+
+| Record | Status |
+| --- | --- |
+| [Go and native rendering](docs/adr/0001-go.md) | Accepted |
+| [On-demand extensions](docs/adr/0002-extensions.md) | Proposed |
+| [Process lifetime and local state](docs/adr/0003-lifetime.md) | Accepted |
