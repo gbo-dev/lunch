@@ -1,8 +1,13 @@
-# Performance checks
+# Benchmarks
 
-Use the [build dependencies](usage.md#build) plus Python 3, wtype, Sway
-linked against wlroots 0.20 and matching headers. Comparisons need Fuzzel.
-Run from the checkout. Generated files and CSVs go under `bench/out/`.
+Run the recipes from the repository root. The [harness](../bench/run.py)
+starts a private Sway display at 1280 × 720 and 60 Hz to measure frame
+presentation consistently. Your desktop session stays untouched.
+
+Install the [build dependencies](install.md#build-dependencies), just,
+Python 3, wtype and Sway linked against wlroots 0.20. The tracing helper
+needs matching wlroots and Wayland server headers. Comparisons also need
+Fuzzel. Results go to `bench/out/`.
 
 | Recipe | Purpose |
 | --- | --- |
@@ -13,12 +18,11 @@ Run from the checkout. Generated files and CSVs go under `bench/out/`.
 
 The language prototypes share a renderer and use bounded ASCII input.
 Use `just bench-report` for that experiment or
-`python bench/report.py bench/out/lunch.csv` for the current launcher.
+`python3 bench/report.py bench/out/lunch.csv` for the current launcher.
 
 ## Interpretation
 
-The harness runs private headless Sway at 1280 × 720 and 60 Hz. Each full
-comparison randomizes order, discards two warmups per variant, times 100
+Each full comparison randomizes order, discards two warmups per variant, times 100
 launches and takes ten separate memory samples. Record versions, revision,
 display settings and raw samples when reporting results.
 

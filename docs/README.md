@@ -1,8 +1,12 @@
 # Lunch documentation
 
-- [Using Lunch](usage.md) covers installation, keybindings, themes and power commands.
-- [Benchmarks](benchmark.md) explains how to measure startup, filtering and memory.
-- [Open work](plan.md) lists planned work and known limitations.
+| Guide | Topics |
+| --- | --- |
+| [Install](install.md) | Build dependencies and installation |
+| [Controls](controls.md) | Keyboard shortcuts, ranking and dmenu |
+| [Configuration](configuration.md) | Compact mode, fonts, themes and power commands |
+| [Benchmarks](benchmark.md) | Startup, filtering and memory measurements |
+| [Open work](plan.md) | Planned work and known limitations |
 
 ## Architecture decisions
 

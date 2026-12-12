@@ -8,6 +8,7 @@
    entry overrides and session power inhibitors outside the stubbed tests.
 3. Evaluate the [extension proposal](adr/0002-extensions.md) with a real
    tool that outgrows plain dmenu input.
+4. Publish Linux binaries for the main architectures through GitHub Releases.
 
 ## Known limits
 
