@@ -71,6 +71,6 @@ screenshots wallpaper="": build
 package version: bindings
     python3 scripts/release/package.py {{ quote(version) }}
 
-# Build both Linux archives from main on GitHub Actions without publishing
+# Test main and publish both Linux archives to GitHub Releases
 release version:
-    gh workflow run package.yml --ref main -f version={{ quote(version) }}
+    gh workflow run package.yml --ref main -f publish=true -f version={{ quote(version) }}

@@ -1,15 +1,33 @@
 # Install Lunch
 
 Lunch runs on Linux with a Wayland compositor that supports layer-shell.
+
+## From a release
+
+Download the [latest archive](https://github.com/gbo-dev/lunch/releases/latest)
+and its matching `.sha256` file. Choose `amd64` for x86-64 or `arm64` for AArch64.
+
+```sh
+name=lunch-v0.1.0-linux-amd64
+sha256sum -c "$name.tar.gz.sha256"
+tar -xzf "$name.tar.gz"
+install -Dm755 "$name/lunch" "$HOME/.local/bin/lunch"
+```
+
+The Ubuntu 26.04 builds need compatible system libraries for Wayland,
+xkbcommon, fcft, Pixman, GLib, GIO and libpng. They include resvg.
+
+## From source
+
 Run either method from the repository root with the [build dependencies](#build-dependencies) installed.
 
-## With just
+### With just
 
 ```sh
 just install
 ```
 
-## Without just
+### Without just
 
 ```sh
 sh scripts/bindings.sh

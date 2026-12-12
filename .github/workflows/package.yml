@@ -1,13 +1,16 @@
-name: Package Linux archives
+name: Release Linux archives
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: Archive version (no tag or release is created)
+        description: Version (for example 0.2.0 or v0.2.0-rc.1)
         required: true
-        default: v0.0.0-test
         type: string
+      publish:
+        description: Create the tag and publish a GitHub Release from main
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -68,3 +71,42 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+  release:
+    name: Verify release assets and publish if requested
+    needs: package
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Download this run's archives and check both digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for arch in amd64 arm64; do
+            gh run download "$GITHUB_RUN_ID" --name "lunch-linux-$arch"
+            name="lunch-v${VERSION#v}-linux-$arch.tar.gz"
+            sha256sum "$name" | cmp - "$name.sha256"
+          done
+      - name: Publish the tested commit
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v${VERSION#v}"
+          refs=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" --jq '.[].ref')
+          if grep -Fxq "refs/tags/$tag" <<< "$refs"; then
+            echo "::error::Tag $tag already exists"
+            exit 1
+          fi
+          flags=()
+          if [[ "$tag" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Lunch $tag" \
+            --generate-notes "${flags[@]}" \
+            "lunch-$tag-linux-"{amd64,arm64}.tar.gz{,.sha256}

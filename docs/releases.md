@@ -1,20 +1,22 @@
 # Release archives
 
-## GitHub Actions
+## Publish
 
-Push your changes to `main`, then use the authenticated GitHub CLI to start
-[Package Linux archives](../.github/workflows/package.yml).
+Push to `main`, then run with an authenticated GitHub CLI.
 
 ```sh
-just release v0.1.0
-# Or without just
-gh workflow run package.yml --ref main -f version=v0.1.0
+just release 0.2.0
 ```
 
-Both `0.1.0` and `v0.1.0` produce archives named `lunch-v0.1.0-linux-<arch>.tar.gz`.
-Each Ubuntu 26.04 runner tests a native build and verifies the extracted archive.
-Download the amd64 and arm64 artifacts from the run within seven days.
-The workflow creates no tags or releases.
+[GitHub Actions](../.github/workflows/package.yml) tests and packages Linux
+amd64 and arm64 on Ubuntu 26.04. Once both archives pass verification, it
+tags the tested commit and publishes both archives, their SHA-256 files
+and generated release notes.
+
+Both `0.2.0` and `v0.2.0` create `v0.2.0`. Existing tags are rejected.
+A suffix such as `-rc.1` marks the release as a prerelease.
+
+For a trial, run the workflow from GitHub Actions with publishing unchecked.
 
 ## Local build
 
@@ -31,7 +33,6 @@ cd dist
 sha256sum -c lunch-v0.1.0-linux-amd64.tar.gz.sha256
 ```
 
-Upload each `.tar.gz` and its matching `.tar.gz.sha256` file together.
 The command only builds local assets. A checksum detects corruption.
 It does not authenticate the publisher.
 
@@ -46,7 +47,6 @@ Before updating dependencies, review the Go modules, the
 [Rust inventory](../scripts/release/crates.txt), source notices and toolchain
 licenses for both targets. The packaging script checks the pinned source
 digest and rejects changes to the expected Go modules and Rust inventory.
-Review the extracted archive before publication.
 
 ## Tooling
 
