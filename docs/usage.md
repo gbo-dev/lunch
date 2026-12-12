@@ -69,6 +69,7 @@ defaulting to `~/.config/lunch/config.yaml`. All settings are optional.
 
 ```yaml
 theme: Midnight
+font: SF Pro Text
 compact: true
 power:
   lock: [swaylock, -f]
@@ -79,7 +80,11 @@ Type to search or press ↓ or Ctrl+N to reveal ranked apps. Clearing the
 query hides the list again. Enter does nothing while the list is hidden. The default
 is `false`. Other menus always show their lists.
 
-Use a theme name or supply colors directly under `theme`. Omit it for Default.
+**Font.** Set `font` to a family name for all menus. The default is Inter.
+Use `.System` for the system sans-serif font. Lunch also uses that fallback
+when the requested family is unavailable.
+
+**Theme.** Use a theme name or supply colors directly under `theme`. Omit it for Default.
 Add optional palettes in `themes.yaml` alongside `config.yaml`. Choose unique
 names distinct from the [bundled themes](../cmd/lunch/themes.yaml), Default
 and Configured. Quote hex colors because YAML treats `#` as a comment.
@@ -96,7 +101,7 @@ or Escape to restore the previous theme and search. Lunch remembers your choice 
 `$XDG_STATE_HOME/lunch/theme.yaml` until the configured theme name changes.
 Inline colors appear as **Configured**.
 
-**Theme.** Use `#RRGGBB` colors. Set `background` alone for automatic light or
+Use `#RRGGBB` colors. Set `background` alone for automatic light or
 dark `foreground` and `accent`, or supply all three. The accent colors the
 caret. Override individual roles with `border`, `divider`, `highlight`
 (active row), `selection` (query text background) or `muted` (hints).

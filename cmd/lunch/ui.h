@@ -9,7 +9,7 @@ typedef struct {
       selection, keycap, symbol;
 } palette;
 void toggle_menu(const char *mode);
-void open_menu(void);
+void open_menu(const char *family);
 void apply_palette(palette theme);
 void close_menu(void);
 int next_key(void);

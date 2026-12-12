@@ -256,6 +256,9 @@ def smoke():
     config_path = root / "lunch/config.yaml"
     power = {"lock": ["swaylock"], "reboot": ["reboot"], "shutdown": ["poweroff"],
              "logout": ["niri", "msg", "action", "quit"]}
+    for family in (".System", "Lunch Missing Font 4729", "DejaVu Sans"):
+        config_path.write_text(f"font: {family}\n")
+        check(["--dmenu"], enter, b"First\n", data=b"First\n")
     original = 'compact: true\ntheme:\n  background: "#eeeeee"\npower:\n' + "".join(
         f"  {key}: {json.dumps(args)}\n" for key, args in power.items())
     (root / "lunch/themes.yaml").write_text('- name: Ocean\n  background: "#123456"\n')

@@ -76,8 +76,30 @@ func toggle(mode string) {
 	C.free(unsafe.Pointer(name))
 }
 func initLocale() { C.init_locale() }
-func openMenu(t theme) {
-	C.open_menu()
+func fontPattern(family string) string {
+	family = strings.TrimSpace(family)
+	switch {
+	case family == "":
+		return "Inter,sans-serif"
+	case strings.EqualFold(family, ".System"), strings.EqualFold(family, "sans-serif"):
+		return "sans-serif"
+	}
+	// Escape Fontconfig separators so a family cannot override size or weight.
+	var pattern strings.Builder
+	for _, r := range family {
+		if strings.ContainsRune(`\-:,`, r) {
+			pattern.WriteByte('\\')
+		}
+		pattern.WriteRune(r)
+	}
+	pattern.WriteString(",sans-serif")
+	return pattern.String()
+}
+
+func openMenu(t theme, family string) {
+	name := C.CString(fontPattern(family))
+	C.open_menu(name)
+	C.free(unsafe.Pointer(name))
 	applyTheme(t)
 }
 

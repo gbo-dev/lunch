@@ -256,7 +256,7 @@ void apply_palette(palette theme) {
   secondary = solid(colors.muted);
 }
 
-void open_menu(void) {
+void open_menu(const char *family) {
   static const struct wl_registry_listener reg = {global, removed};
   static const struct wl_seat_listener seats = {.capabilities = caps,
                                                 .name = seat_name};
@@ -330,13 +330,11 @@ void open_menu(void) {
   wl_shm_pool_destroy(pool);
   if (!fcft_init(FCFT_LOG_COLORIZE_NEVER, false, FCFT_LOG_CLASS_ERROR))
     die("could not initialize fcft");
-  char spec[96];
-  const char *name = spec;
-  snprintf(spec, sizeof spec, "Inter,sans-serif:pixelsize=%d:weight=medium",
-           px(17));
-  label_font = fcft_from_name(1, &name, NULL);
-  snprintf(spec, sizeof spec, "Inter,sans-serif:pixelsize=%d", px(22));
-  query_font = fcft_from_name(1, &name, NULL);
+  char attrs[64];
+  snprintf(attrs, sizeof attrs, "pixelsize=%d:weight=medium", px(17));
+  label_font = fcft_from_name(1, &family, attrs);
+  snprintf(attrs, sizeof attrs, "pixelsize=%d", px(22));
+  query_font = fcft_from_name(1, &family, attrs);
   if (!label_font || !query_font)
     die("could not load sans-serif font");
 }

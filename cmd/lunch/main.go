@@ -46,7 +46,7 @@ func (p *picker) choose(prompt string, confirm bool, preview func(int)) int {
 	}
 }
 
-func dmenu(t theme) {
+func dmenu(cfg config) {
 	var items []item
 	in := bufio.NewScanner(os.Stdin)
 	in.Buffer(nil, 16<<20)
@@ -56,14 +56,15 @@ func dmenu(t theme) {
 	if err := in.Err(); err != nil {
 		fail(err.Error())
 	}
-	openMenu(t)
+	openMenu(themeOptions(cfg.Theme).current().Colors, cfg.Font)
 	i := pick(items, "Search", false)
 	if _, err := os.Stdout.WriteString(items[i].label + "\n"); err != nil {
 		fail(err.Error())
 	}
 }
 
-func power(t theme, cmd powerCommands) {
+func power(cfg config) {
+	cmd := cfg.Power
 	if cmd.Lock == nil {
 		cmd.Lock = []string{"swaylock", "-f"}
 	}
@@ -99,7 +100,7 @@ func power(t theme, cmd powerCommands) {
 	if len(items) == 0 {
 		fail("no power commands available")
 	}
-	openMenu(t)
+	openMenu(themeOptions(cfg.Theme).current().Colors, cfg.Font)
 	index := pick(items, "Power", false)
 	name := items[index].label
 	if name != "Lock" && pick([]item{entry("Cancel"), entry(name)}, name+"?", true) == 0 {
@@ -127,11 +128,10 @@ func main() {
 		case "--help", "-h":
 			os.Stdout.WriteString(usageText)
 		case "--dmenu":
-			dmenu(themeOptions(readConfig().Theme).current().Colors)
+			dmenu(readConfig())
 		case "power":
 			toggle("power")
-			cfg := readConfig()
-			power(themeOptions(cfg.Theme).current().Colors, cfg.Power)
+			power(readConfig())
 		default:
 			fail(strings.TrimSpace(usageText))
 		}
@@ -143,7 +143,7 @@ func main() {
 	// Desktop discovery and the initial Wayland handshake are independent.
 	catalog := make(chan []item, 1)
 	go func() { catalog <- applications() }()
-	openMenu(themes.current().Colors)
+	openMenu(themes.current().Colors, cfg.Font)
 	apps := <-catalog
 	p := picker{items: append(apps, entry("Change Theme")), compact: cfg.Compact}
 	p.filter()
