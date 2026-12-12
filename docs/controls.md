@@ -1,5 +1,11 @@
 # Controls
 
+| Command | Behavior |
+| --- | --- |
+| `lunch` | Toggle app search, ranked by match quality and usage |
+| `lunch power` | Toggle the power menu |
+| `printf 'One\nTwo\n' \| lunch --dmenu` | Print the selected line |
+
 ## Shortcuts
 
 Use `lunch` if the install directory is on your compositor’s `PATH`.
