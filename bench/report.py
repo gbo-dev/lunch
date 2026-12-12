@@ -5,12 +5,9 @@ from pathlib import Path
 from statistics import median
 import sys
 
-path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent / "out/samples.csv"
+path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent / "out/lunch.csv"
 with path.open() as f:
     rows = list(csv.DictReader(f))
-
-
-pickers = ("lunch",) if any(r["name"] == "lunch" for r in rows) else ("go", "go-small", "zig")
 
 
 def p95(values):
@@ -20,7 +17,7 @@ def p95(values):
 print("Rows   Picker      Runs   Start p50/p95    Commit p95  Key p50/p95     Draw p95  PSS rest/typed  Peak RSS")
 print("                             ms               ms           ms             ms          MiB          MiB")
 for size in ("100", "1000", "10000"):
-    for name in ("fuzzel", *pickers):
+    for name in ("fuzzel", "lunch"):
         group = [r for r in rows if r["name"] == name and r["rows"] == size]
         timing = [r for r in group if r["mode"] == "time"]
         memory = [r for r in group if r["mode"] == "memory"]
@@ -54,21 +51,18 @@ for size in ("100", "1000", "10000"):
                 p95([float(r[f"draw{i}"]) for r in times for i in range(4)]))
 
     baseline = metrics("fuzzel")
-    for name in pickers:
-        values = metrics(name)
-        if not values or not baseline:
-            print(size, name, "incomplete")
-            continue
-        startup, rest, key, commit, draw = values
-        checks = {"startup": startup <= baseline[0] + 1000 / 60,
-                  "memory": rest <= baseline[1] + 2048}
-        if name == "lunch":
-            checks["startup commit"] = commit <= 20
-            if size == "1000":
-                checks["input commit"] = draw <= 4
-        if size == "1000":
-            checks["filtering"] = key <= 2000 / 60
-            checks["idle"] = any(r["name"] == name and r["mode"] == "idle"
-                                 and r["redraw"] == "0" for r in rows)
-        failed = [label for label, passed in checks.items() if not passed]
-        print(size, name, "missed " + ", ".join(failed) if failed else "pass")
+    values = metrics("lunch")
+    if not values or not baseline:
+        print(size, "lunch", "incomplete")
+        continue
+    startup, rest, key, commit, draw = values
+    checks = {"startup": startup <= baseline[0] + 1000 / 60,
+              "memory": rest <= baseline[1] + 2048,
+              "startup commit": commit <= 20}
+    if size == "1000":
+        checks["input commit"] = draw <= 4
+        checks["filtering"] = key <= 2000 / 60
+        checks["idle"] = any(r["name"] == "lunch" and r["mode"] == "idle"
+                             and r["redraw"] == "0" for r in rows)
+    failed = [label for label, passed in checks.items() if not passed]
+    print(size, "lunch", "missed " + ", ".join(failed) if failed else "pass")

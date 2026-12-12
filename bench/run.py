@@ -12,27 +12,22 @@ import tempfile
 import time
 
 out = Path(__file__).resolve().parent / "out"
+launcher = out.parents[1] / "bin/lunch"
 commands = {
     "fuzzel": ["fuzzel", "--config=/dev/null", "--dmenu", "--no-icons",
-               "--font=monospace:pixelsize=16", "--lines=8", "--line-height=40",
+               "--font=sans-serif:pixelsize=16", "--lines=8", "--line-height=40",
                "--width=52", "--horizontal-pad=20", "--vertical-pad=6",
                "--border-width=0", "--match-mode=exact", "--no-sort", "--match-workers=1",
                "--delayed-filter-ms=0"],
-    "zig": [out / "zig"], "go": [out / "go"], "go-small": [out / "go"],
+    "lunch": [launcher, "--dmenu"],
 }
 
 
-launcher = out.parents[1] / "bin/lunch"
-
-
 def sample(name, fixture, mode):
-    env = session.copy()
-    if name == "go-small":
-        env["GODEBUG"] = "disablethp=1"
     if fixture is not None:
         fixture.seek(0)
     start = time.monotonic_ns()
-    proc = sp.Popen(commands[name], env=env, stdin=fixture, stdout=sp.PIPE)
+    proc = sp.Popen(commands[name], env=session, stdin=fixture, stdout=sp.PIPE)
     events = []
 
     def frame(after_key=False):
@@ -141,29 +136,6 @@ def compare_apps():
               "memory": rest <= memory + 2}
     failed = [label for label, passed in checks.items() if not passed]
     print("App budgets", "missed " + ", ".join(failed) if failed else "pass")
-
-
-def compare_workers():
-    """Check how sensitive the memory comparison is to Fuzzel's renderer."""
-    from statistics import median
-
-    commands["single"] = commands["fuzzel"] + ["--render-workers=1"]
-    samples = {"fuzzel": [], "single": []}
-    with tempfile.TemporaryFile() as fixture, (out / "workers.csv").open("w") as f:
-        writer = csv.writer(f)
-        writer.writerow(["rows", "name", "pss"])
-        for size in (100, 1000, 10000):
-            fixture.seek(0)
-            fixture.truncate()
-            sp.run(["just", "fixture", str(size)], stdout=fixture, check=True)
-            for values in samples.values():
-                values.clear()
-            for i in range(10):
-                for name in (list(samples) if i % 2 else reversed(samples)):
-                    value = sample(name, fixture, "memory")["pss"]
-                    samples[name].append(value)
-                    writer.writerow([size, name, value])
-            print(size, {k: round(median(v) / 1024, 2) for k, v in samples.items()}, "MiB PSS")
 
 
 def smoke():
@@ -309,22 +281,13 @@ def smoke():
 
 
 def run():
-    mvp = sys.argv[1:2] == ["lunch"]
-    if mvp:
-        baseline = commands["fuzzel"]
-        commands.clear()
-        baseline[baseline.index("--font=monospace:pixelsize=16")] = "--font=sans-serif:pixelsize=16"
-        commands.update(fuzzel=baseline, lunch=[launcher, "--dmenu"])
-    args = sys.argv[2:] if mvp else sys.argv[1:]
-    repeat = int(args[0]) if args else 100
+    repeat = int(sys.argv[1]) if len(sys.argv) > 1 else 100
     if repeat < 1:
         raise ValueError("use a positive run count")
     rng = random.Random(5)
     fields = ["rows", "name", "mode", "start", "commit", *[f"key{i}" for i in range(4)],
               *[f"draw{i}" for i in range(4)], "pss", "filtered", "peak", "ticks", "redraw"]
-    target = out / ("samples.csv" if repeat >= 100 else "trial.csv")
-    if mvp:
-        target = out / ("lunch.csv" if repeat >= 100 else "lunch-trial.csv")
+    target = out / ("lunch.csv" if repeat >= 100 else "lunch-trial.csv")
     partial = target.with_suffix(".partial.csv")
     with partial.open("w") as f:
         writer = csv.DictWriter(f, fieldnames=fields)
@@ -378,8 +341,6 @@ with tempfile.TemporaryDirectory() as runtime:
                 compare_apps()
             elif sys.argv[1:] == ["smoke"]:
                 smoke()
-            elif sys.argv[1:] == ["workers"]:
-                compare_workers()
             else:
                 run()
         finally:

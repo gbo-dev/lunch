@@ -12,18 +12,12 @@ Fuzzel. Results go to `bench/out/`.
 | Recipe | Purpose |
 | --- | --- |
 | `just smoke` | Test keyboard input, toggling, ranking and desktop activation with temporary state and stubbed power commands |
-| `just bench-lunch` | Compare dmenu at 100, 1,000 and 10,000 rows in `lunch.csv` |
+| `just bench` | Compare dmenu at 100, 1,000 and 10,000 rows in `lunch.csv` |
 | `just bench-apps` | Compare installed app menus with icons in `apps.csv`. Escape closes each menu |
-| `just bench` | Reproduce the original Go versus Zig experiment in `samples.csv`. Requires Zig |
+| `just bench-report` | Review the last full dmenu comparison without rerunning it |
 
-```sh
-just bench-lunch 1                        # Quick check at each list size
-just bench-lunch                          # Full run
-python3 bench/report.py bench/out/lunch.csv  # Review saved results
-```
-
-`just bench-report` summarizes the Go and Zig prototypes, which share a
-renderer and use bounded ASCII input.
+Use `just bench 1` for a quick check at each list size. Short runs write
+`lunch-trial.csv` and leave the full results intact.
 
 ## Interpretation
 
