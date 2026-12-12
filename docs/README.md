@@ -20,7 +20,10 @@
 
 ## Screenshots
 
-Run `just screenshots` with `headless-desktop` installed to refresh the two
-[README images](images/). Pass a wallpaper path as the first argument to
-choose a different background. The script uses a temporary app catalog and
-local icons, so missing icons may appear as placeholders.
+Requires `headless-desktop`. Both commands replace the [README images](images/)
+using temporary app entries and local icons.
+
+```sh
+just screenshots
+just screenshots ~/Pictures/night.png
+```

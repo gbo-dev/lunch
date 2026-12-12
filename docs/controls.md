@@ -8,18 +8,18 @@
 
 ## Shortcuts
 
-Use `lunch` if the install directory is on your compositor’s `PATH`.
-For development, substitute the absolute path to `bin/lunch` in your
-checkout so `just build` updates both shortcuts. The following example goes inside
-niri’s `binds` block.
+Example niri bindings in `~/.config/niri/config.kdl`
 
 ```kdl
-Mod+Space repeat=false { spawn "lunch"; }
-Mod+Shift+Escape repeat=false { spawn "lunch" "power"; }
+binds {
+    Mod+Space repeat=false { spawn "lunch"; }
+    Mod+Shift+Escape repeat=false { spawn "lunch" "power"; }
+}
 ```
 
-Press the same shortcut again to dismiss. The second invocation exits 0
-and the dismissed menu exits 1. Each menu toggles separately per display.
+Use the absolute path if `lunch` is outside your compositor’s `PATH`.
+Press the same shortcut again to dismiss that menu on the current display.
+The second invocation exits 0 and the dismissed menu exits 1.
 
 | Keys | Action |
 | --- | --- |

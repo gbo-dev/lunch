@@ -1,8 +1,7 @@
 # Install Lunch
 
 Lunch runs on Linux with a Wayland compositor that supports layer-shell.
-Install the [build dependencies](#build-dependencies), then choose one
-method below. Run the commands from the repository root.
+Run either method from the repository root with the [build dependencies](#build-dependencies) installed.
 
 ## With just
 
@@ -17,9 +16,12 @@ sh scripts/bindings.sh
 GOBIN="$HOME/.local/bin" go install -trimpath -ldflags="-s -w" ./cmd/lunch
 ```
 
-Both methods install or update `~/.local/bin/lunch`. Run `lunch` to try it,
-then [bind a shortcut](controls.md#shortcuts). If the directory is missing
-from your compositor’s `PATH`, use the absolute path to the executable.
+Both methods install or update `~/.local/bin/lunch`. Try it, then
+[bind a shortcut](controls.md#shortcuts).
+
+```sh
+~/.local/bin/lunch
+```
 
 ## Build dependencies
 
@@ -39,5 +41,12 @@ packages them separately.
 
 Lunch also needs the `gio` command at runtime to open applications.
 
-The `just` command runner is optional. Run `just` to list recipes, `just build` for a development binary in `bin/lunch`, or `just test`
-to run the Go tests.
+## Development
+
+`just` is optional.
+
+```sh
+just          # List recipes
+just build    # Build bin/lunch
+just test     # Run Go tests
+```

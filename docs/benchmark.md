@@ -16,9 +16,14 @@ Fuzzel. Results go to `bench/out/`.
 | `just bench-apps` | Compare installed app menus with icons in `apps.csv`. Escape closes each menu |
 | `just bench` | Reproduce the original Go versus Zig experiment in `samples.csv`. Requires Zig |
 
-The language prototypes share a renderer and use bounded ASCII input.
-Use `just bench-report` for that experiment or
-`python3 bench/report.py bench/out/lunch.csv` for the current launcher.
+```sh
+just bench-lunch 1                        # Quick check at each list size
+just bench-lunch                          # Full run
+python3 bench/report.py bench/out/lunch.csv  # Review saved results
+```
+
+`just bench-report` summarizes the Go and Zig prototypes, which share a
+renderer and use bounded ASCII input.
 
 ## Interpretation
 
