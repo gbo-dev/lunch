@@ -1,0 +1,70 @@
+name: Package Linux archives
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Archive version (no tag or release is created)
+        required: true
+        default: v0.0.0-test
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Linux ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-26.04
+          - arch: arm64
+            runner: ubuntu-26.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Prepare native build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libwayland-dev wayland-protocols \
+            libxkbcommon-dev libfcft-dev libpixman-1-dev libglib2.0-dev libpng-dev
+          rustup toolchain install 1.99.1 --profile minimal
+          sh scripts/bindings.sh
+      - name: Test and package
+        env:
+          RUSTUP_TOOLCHAIN: '1.99.1'
+          VERSION: ${{ inputs.version }}
+        run: python3 scripts/release/package.py "$VERSION"
+      - name: Verify extracted archive
+        working-directory: dist
+        env:
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          name="lunch-$VERSION-linux-$ARCH"
+          sha256sum -c "$name.tar.gz.sha256"
+          tar -xzf "$name.tar.gz"
+          test -s "$name/LICENSE"
+          test -s "$name/THIRD_PARTY_NOTICES"
+          cmp "$name/notices/crates.txt" ../scripts/release/crates.txt
+          LD_BIND_NOW=1 "./$name/lunch" --help
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lunch-linux-${{ matrix.arch }}
+          path: |
+            dist/*.tar.gz
+            dist/*.tar.gz.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

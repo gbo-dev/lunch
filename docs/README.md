@@ -6,6 +6,7 @@
 | [Controls](controls.md) | Keyboard shortcuts, ranking and dmenu |
 | [Configuration](configuration.md) | Compact mode, fonts, themes and power commands |
 | [Benchmarks](benchmark.md) | Startup, filtering and memory measurements |
+| [Releases](releases.md) | Build archives, verify checksums and review licenses |
 | [Open work](plan.md) | Planned work and known limitations |
 
 ## Architecture decisions

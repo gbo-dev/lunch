@@ -66,3 +66,7 @@ bench-apps: build
 # Capture both README images on a private desktop
 screenshots wallpaper="": build
     bash scripts/screenshots.sh {{ quote(wallpaper) }}
+
+# Build a native Linux archive and a matching SHA-256 file
+package version: bindings
+    python3 scripts/release/package.py {{ quote(version) }}
