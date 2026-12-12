@@ -97,13 +97,18 @@ func text(row int, runes []rune, cursor, anchor, selected, muted int, icon *C.ch
 }
 func draw(p *picker, prompt string) {
 	n := min(8, len(p.hits)-p.first)
-	C.begin(C.int(max(1, n)))
+	noResults := n == 0 && !p.collapsed()
+	rows := n
+	if noResults {
+		rows = 1
+	}
+	C.begin(C.int(rows))
 	if len(p.query) == 0 {
 		text(0, []rune(prompt), 0, 0, 0, 1, nil)
 	} else {
 		text(0, p.query, p.cursor, p.anchor, 0, 0, nil)
 	}
-	if n == 0 {
+	if noResults {
 		text(1, []rune("No results"), -1, -1, 0, 1, nil)
 	}
 	for row, id := range p.hits[p.first : p.first+n] {

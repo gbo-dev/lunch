@@ -44,7 +44,7 @@ static int ready, keys[128], head, tail;
 struct frame {
   struct wl_buffer *buffer;
   pixman_image_t *image;
-  int busy;
+  int busy, painted_height;
 };
 static struct frame frames[2], *current;
 
@@ -450,13 +450,17 @@ void begin(int rows) {
   while (frames[0].busy && frames[1].busy)
     dispatch();
   current = frames[0].busy ? &frames[1] : &frames[0];
-  int h = px(88 + 48 * rows);
+  int h = px(rows ? 88 + 48 * rows : 68);
   int border = 1;
-  memset(pixman_image_get_data(current->image), 0, W * H * 4);
+  // Clear stale rows when a reused buffer shrinks. Fresh shared memory is zeroed.
+  memset(pixman_image_get_data(current->image), 0,
+         W * MAX(h, current->painted_height) * 4);
+  current->painted_height = h;
   rounded(0, 0, W, h, px(19), colors.border);
   rounded(border, border, W - 2 * border, h - 2 * border, px(19) - border,
           colors.background);
-  rounded(1, px(68), W - 2, 1, 0, colors.divider);
+  if (rows)
+    rounded(1, px(68), W - 2, 1, 0, colors.divider);
 }
 
 static void highlight(int y) {

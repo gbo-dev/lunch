@@ -107,6 +107,8 @@ def compare_apps():
     """Only Escape is sent on the installed applications path."""
     from statistics import median
 
+    # Always benchmark the full app list, even if the user prefers compact mode.
+    session["XDG_CONFIG_HOME"] = runtime
     commands["lunch"] = [launcher]
     commands["fuzzel"] = ["fuzzel", "--config=/dev/null", "--icon-theme=hicolor",
                           "--cache=" + runtime + "/history", "--font=sans-serif:pixelsize=16",
@@ -250,10 +252,13 @@ def smoke():
     config_path = root / "lunch/config.yaml"
     power = {"lock": ["swaylock"], "reboot": ["reboot"], "shutdown": ["poweroff"],
              "logout": ["niri", "msg", "action", "quit"]}
-    original = 'theme:\n  background: "#eeeeee"\npower:\n' + "".join(
+    original = 'compact: true\ntheme:\n  background: "#eeeeee"\npower:\n' + "".join(
         f"  {key}: {json.dumps(args)}\n" for key, args in power.items())
     (root / "lunch/themes.yaml").write_text('- name: Ocean\n  background: "#123456"\n')
     config_path.write_text(original)
+    check([], [*enter, "alpha", *select_all, "-k", "BackSpace", *enter, *cancel],
+          status=1, **isolated)
+    check(["--dmenu"], enter, b"First\n", data=b"First\nSecond\n")
     saved = root / "state/lunch/theme.yaml"
     themes = ["change theme", *enter]
     check([], [*themes, *down, *cancel, *cancel], status=1, **isolated)
@@ -280,7 +285,9 @@ def smoke():
             keys += down + enter
         check(["power"], keys, action, PATH=runtime)
     assert history.read_bytes() == previous
-    print("Picker, toggle, ranking, application, theme and stubbed power checks passed")
+    check([], [*down, *enter], **isolated)
+    assert list(json.loads(history.read_text())) == ["sample.desktop"]
+    print("Picker, compact mode, toggle, ranking, application, theme and stubbed power checks passed")
 
 
 def run():

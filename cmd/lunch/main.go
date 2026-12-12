@@ -138,13 +138,14 @@ func main() {
 		return
 	}
 	toggle("apps")
-	themes := themeOptions(readConfig().Theme)
+	cfg := readConfig()
+	themes := themeOptions(cfg.Theme)
 	// Desktop discovery and the initial Wayland handshake are independent.
 	catalog := make(chan []item, 1)
 	go func() { catalog <- applications() }()
 	openMenu(themes.current().Colors)
 	apps := <-catalog
-	p := picker{items: append(apps, entry("Change Theme"))}
+	p := picker{items: append(apps, entry("Change Theme")), compact: cfg.Compact}
 	p.filter()
 	for {
 		choice := p.choose("Search applications", false, nil)

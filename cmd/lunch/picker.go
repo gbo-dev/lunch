@@ -40,6 +40,7 @@ func rank(text, query string) int {
 }
 
 type picker struct {
+	compact                    bool
 	items                      []item
 	query                      []rune
 	cursor, anchor, pos, first int
@@ -47,7 +48,25 @@ type picker struct {
 	buckets                    [4][]int
 }
 
+func (p *picker) collapsed() bool {
+	return p.compact && len(p.query) == 0 && len(p.hits) == 0
+}
+
+func (p *picker) showAll() {
+	for i := range p.items {
+		p.hits = append(p.hits, i)
+	}
+}
+
 func (p *picker) filter() {
+	p.pos, p.first = 0, 0
+	p.hits = p.hits[:0]
+	if len(p.query) == 0 {
+		if !p.compact {
+			p.showAll()
+		}
+		return
+	}
 	q := strings.ToLower(string(p.query))
 	for k := range p.buckets {
 		p.buckets[k] = p.buckets[k][:0]
@@ -61,11 +80,9 @@ func (p *picker) filter() {
 			p.buckets[k] = append(p.buckets[k], i)
 		}
 	}
-	p.hits = p.hits[:0]
 	for _, b := range p.buckets {
 		p.hits = append(p.hits, b...)
 	}
-	p.pos, p.first = 0, 0
 }
 
 func (p *picker) selectRow(row int) {
@@ -136,6 +153,10 @@ func (p *picker) edit(key int) {
 		}
 		return
 	case up, down, pageUp, pageDown:
+		if p.collapsed() && (key == down || key == pageDown) {
+			p.showAll()
+			return
+		}
 		delta := 1
 		if key == pageUp || key == pageDown {
 			delta = 8

@@ -91,8 +91,9 @@ func (s *themeSetting) UnmarshalYAML(decode func(any) error) error {
 
 type powerCommands struct{ Lock, Shutdown, Reboot, Logout []string }
 type config struct {
-	Theme themeSetting
-	Power powerCommands
+	Compact bool
+	Theme   themeSetting
+	Power   powerCommands
 }
 
 func readConfig() config {

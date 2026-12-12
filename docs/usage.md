@@ -68,9 +68,15 @@ defaulting to `~/.config/lunch/config.yaml`. All settings are optional.
 
 ```yaml
 theme: Midnight
+compact: true
 power:
   lock: [swaylock, -f]
 ```
+
+**Compact mode.** Set `compact: true` to open app search with only the input.
+Type to search or press ↓ to reveal ranked apps. Clearing the query hides
+the list again. Enter does nothing while the list is hidden. The default
+is `false`. Other menus always show their lists.
 
 Use a theme name or supply colors directly under `theme`. Omit it for Default.
 Add optional palettes in `themes.yaml` alongside `config.yaml`. Choose unique
