@@ -1,0 +1,16 @@
+- name: Midnight
+  background: "#15171D"
+  foreground: "#D0D4DE"
+  accent: "#8C9EC5"
+- name: Pine
+  background: "#0D1412"
+  foreground: "#CDD6D2"
+  accent: "#83A99C"
+- name: Deep Blue
+  background: "#0B0B20"
+  foreground: "#D0D3EB"
+  accent: "#8996E4"
+- name: Violet
+  background: "#160F22"
+  foreground: "#DAD2E8"
+  accent: "#AD93DB"

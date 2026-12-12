@@ -1,0 +1,543 @@
+#define _GNU_SOURCE
+#include "ui.h"
+#include "fractional.h"
+#include "layer.h"
+#include "viewport.h"
+#include <errno.h>
+#include <fcft/fcft.h>
+#include <glib.h>
+#include <locale.h>
+#include <math.h>
+#include <poll.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
+#include <xkbcommon/xkbcommon-compose.h>
+#include <xkbcommon/xkbcommon.h>
+
+int draw_icon(pixman_image_t *, const char *, int, int, int);
+static struct wp_viewporter *viewporter;
+static struct wp_fractional_scale_manager_v1 *fractional;
+static double density = 1, unit;
+static int W, H;
+static int px(double n) { return (int)lround(n * unit); }
+static struct wl_display *display;
+static struct wl_compositor *compositor;
+static struct wl_shm *shm;
+static struct wl_surface *surface;
+static struct zwlr_layer_shell_v1 *shell;
+static struct wl_seat *seat;
+static struct xkb_state *state;
+static struct fcft_font *label_font, *query_font;
+static pixman_image_t *ink, *secondary;
+static palette colors;
+static struct xkb_compose_state *compose;
+static void die(const char *msg) {
+  fprintf(stderr, "lunch: %s\n", msg);
+  exit(2);
+}
+static int ready, keys[128], head, tail;
+struct frame {
+  struct wl_buffer *buffer;
+  pixman_image_t *image;
+  int busy;
+};
+static struct frame frames[2], *current;
+
+static void dispatch(void) {
+  if (wl_display_dispatch(display) < 0)
+    die("Wayland client failure");
+}
+static void global(void *d, struct wl_registry *r, uint32_t id,
+                   const char *name, uint32_t version) {
+#define BIND(var, type)                                                        \
+  if (!strcmp(name, type##_interface.name))                                    \
+  var = wl_registry_bind(r, id, &type##_interface, 1)
+  BIND(compositor, wl_compositor);
+  BIND(shm, wl_shm);
+  BIND(viewporter, wp_viewporter);
+  BIND(fractional, wp_fractional_scale_manager_v1);
+  BIND(shell, zwlr_layer_shell_v1);
+  if (!strcmp(name, wl_seat_interface.name) && !seat)
+    seat =
+        wl_registry_bind(r, id, &wl_seat_interface, version < 4 ? version : 4);
+}
+static void removed(void *d, struct wl_registry *r, uint32_t id) {}
+static void keymap(void *d, struct wl_keyboard *k, uint32_t fmt, int fd,
+                   uint32_t size) {
+  if (!fmt) {
+    close(fd);
+    return;
+  }
+  char *map = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
+  close(fd);
+  if (map == MAP_FAILED || fmt != WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1)
+    die("Wayland client failure");
+  struct xkb_context *ctx = xkb_context_new(0);
+  struct xkb_keymap *km =
+      xkb_keymap_new_from_string(ctx, map, XKB_KEYMAP_FORMAT_TEXT_V1, 0);
+  if (!km)
+    die("Wayland client failure");
+  xkb_state_unref(state);
+  state = xkb_state_new(km);
+  xkb_keymap_unref(km);
+  if (!compose) {
+    struct xkb_compose_table *table =
+        xkb_compose_table_new_from_locale(ctx, setlocale(LC_CTYPE, NULL), 0);
+    if (table) {
+      compose = xkb_compose_state_new(table, 0);
+      xkb_compose_table_unref(table);
+    }
+  }
+  xkb_context_unref(ctx);
+  munmap(map, size);
+}
+static int repeat_key, repeat_ms, delay_ms, interval_ms;
+static uint32_t repeat_code;
+static void repeat_info(void *d, struct wl_keyboard *k, int32_t rate,
+                        int32_t delay) {
+  interval_ms = rate > 0 && rate <= 1000 ? 1000 / rate : 0;
+  delay_ms = delay;
+  repeat_key = 0;
+}
+static void key(void *d, struct wl_keyboard *k, uint32_t serial, uint32_t time,
+                uint32_t code, uint32_t down) {
+  if (down || code == repeat_code)
+    repeat_key = 0;
+  if (!down || !state)
+    return;
+  xkb_keysym_t sym = xkb_state_key_get_one_sym(state, code + 8);
+  if (compose &&
+      xkb_compose_state_feed(compose, sym) == XKB_COMPOSE_FEED_ACCEPTED) {
+    switch (xkb_compose_state_get_status(compose)) {
+    case XKB_COMPOSE_COMPOSING:
+      return;
+    case XKB_COMPOSE_COMPOSED:
+      sym = xkb_compose_state_get_one_sym(compose);
+      break;
+    case XKB_COMPOSE_CANCELLED:
+      xkb_compose_state_reset(compose);
+      return;
+    default:
+      break;
+    }
+  }
+  int value;
+  if (sym == XKB_KEY_KP_Enter)
+    sym = XKB_KEY_Return;
+  bool ctrl = xkb_state_mod_name_is_active(state, XKB_MOD_NAME_CTRL,
+                                           XKB_STATE_MODS_EFFECTIVE) > 0;
+  if (ctrl &&
+      (sym == XKB_KEY_BackSpace || xkb_keysym_to_lower(sym) == XKB_KEY_w))
+    sym = DELETE_WORD;
+  if (ctrl && sym == XKB_KEY_Delete)
+    sym = DELETE_NEXT_WORD;
+  switch (sym) {
+  case DELETE_NEXT_WORD:
+  case DELETE_WORD:
+  case XKB_KEY_Escape:
+  case XKB_KEY_Return:
+  case XKB_KEY_Up:
+  case XKB_KEY_Down:
+  case XKB_KEY_Left:
+  case XKB_KEY_Right:
+  case XKB_KEY_BackSpace:
+  case XKB_KEY_Delete:
+  case XKB_KEY_Home:
+  case XKB_KEY_End:
+  case XKB_KEY_Page_Up:
+  case XKB_KEY_Page_Down:
+    value = -(int)sym;
+    break;
+  default:
+    if (ctrl) {
+      switch (xkb_keysym_to_lower(sym)) {
+      case XKB_KEY_a:
+        value = -XKB_KEY_Select;
+        break;
+      case XKB_KEY_u:
+        value = -XKB_KEY_Clear;
+        break;
+      default:
+        return;
+      }
+    } else {
+      value = xkb_keysym_to_utf32(sym);
+      if (value < 32)
+        return;
+    }
+  }
+  if (ctrl && sym == XKB_KEY_Left)
+    value = -WORD_LEFT;
+  if (ctrl && sym == XKB_KEY_Right)
+    value = -WORD_RIGHT;
+  if ((sym == XKB_KEY_Left || sym == XKB_KEY_Right || sym == XKB_KEY_Home ||
+       sym == XKB_KEY_End) &&
+      xkb_state_mod_name_is_active(state, XKB_MOD_NAME_SHIFT,
+                                   XKB_STATE_MODS_EFFECTIVE) > 0)
+    value -= SHIFT_MASK;
+  if (interval_ms && sym != XKB_KEY_Return && sym != XKB_KEY_Escape &&
+      xkb_keymap_key_repeats(xkb_state_get_keymap(state), code + 8)) {
+    repeat_code = code;
+    repeat_key = value;
+    repeat_ms = delay_ms;
+  }
+  if (tail - head >= 128)
+    die("Wayland client failure");
+  keys[tail++ % 128] = value;
+}
+static void enter(void *d, struct wl_keyboard *k, uint32_t s,
+                  struct wl_surface *w, struct wl_array *a) {}
+static void leave(void *d, struct wl_keyboard *k, uint32_t s,
+                  struct wl_surface *w) {
+  exit(1);
+}
+static void mods(void *d, struct wl_keyboard *k, uint32_t s, uint32_t a,
+                 uint32_t b, uint32_t c, uint32_t g) {
+  if (state)
+    xkb_state_update_mask(state, a, b, c, 0, 0, g);
+}
+static void caps(void *d, struct wl_seat *s, uint32_t flags) {
+  static const struct wl_keyboard_listener listener = {.keymap = keymap,
+                                                       .key = key,
+                                                       .enter = enter,
+                                                       .leave = leave,
+                                                       .modifiers = mods,
+                                                       .repeat_info =
+                                                           repeat_info};
+  static struct wl_keyboard *kbd;
+  if (!kbd && (flags & WL_SEAT_CAPABILITY_KEYBOARD)) {
+    kbd = wl_seat_get_keyboard(s);
+    wl_keyboard_add_listener(kbd, &listener, NULL);
+  }
+}
+static void seat_name(void *d, struct wl_seat *s, const char *name) {}
+static int available_w, available_h;
+static void preferred(void *d, struct wp_fractional_scale_v1 *f,
+                      uint32_t scale) {
+  if (!ready && scale >= 120 && scale <= 480)
+    density = scale / 120.;
+}
+static void configure(void *d, struct zwlr_layer_surface_v1 *l, uint32_t serial,
+                      uint32_t w, uint32_t h) {
+  zwlr_layer_surface_v1_ack_configure(l, serial);
+  if (!ready) {
+    available_w = w ? w : 1920;
+    available_h = h ? h : 1080;
+    ready = 1;
+  }
+}
+static void closed(void *d, struct zwlr_layer_surface_v1 *l) { exit(1); }
+static void release(void *d, struct wl_buffer *b) {
+  ((struct frame *)d)->busy = 0;
+}
+static pixman_image_t *solid(uint32_t rgb) {
+  return pixman_image_create_solid_fill(
+      &(pixman_color_t){((rgb >> 16) & 255) * 257, ((rgb >> 8) & 255) * 257,
+                        (rgb & 255) * 257, 65535});
+}
+void apply_palette(palette theme) {
+  if (ink)
+    pixman_image_unref(ink);
+  if (secondary)
+    pixman_image_unref(secondary);
+  colors = theme;
+  ink = solid(colors.foreground);
+  secondary = solid(colors.muted);
+}
+
+void open_menu(void) {
+  static const struct wl_registry_listener reg = {global, removed};
+  static const struct wl_seat_listener seats = {.capabilities = caps,
+                                                .name = seat_name};
+  static const struct zwlr_layer_surface_v1_listener layers = {configure,
+                                                               closed};
+  static const struct wl_buffer_listener buffers = {release};
+  display = wl_display_connect(NULL);
+  if (!display)
+    die("cannot connect to Wayland");
+  struct wl_registry *r = wl_display_get_registry(display);
+  wl_registry_add_listener(r, &reg, NULL);
+  if (wl_display_roundtrip(display) < 0 || !seat || !shm || !compositor ||
+      !shell)
+    die("requires a Wayland compositor with layer-shell and a seat");
+  wl_seat_add_listener(seat, &seats, NULL);
+  surface = wl_compositor_create_surface(compositor);
+  struct zwlr_layer_surface_v1 *l = zwlr_layer_shell_v1_get_layer_surface(
+      shell, surface, NULL, ZWLR_LAYER_SHELL_V1_LAYER_TOP, "lunch");
+  zwlr_layer_surface_v1_add_listener(l, &layers, NULL);
+  // Ask the compositor for the active output's usable logical size without
+  // allocating or mapping a fullscreen buffer. Only the panel is mapped.
+  if (viewporter && fractional) {
+    static const struct wp_fractional_scale_v1_listener listener = {preferred};
+    struct wp_fractional_scale_v1 *f =
+        wp_fractional_scale_manager_v1_get_fractional_scale(fractional,
+                                                            surface);
+    wp_fractional_scale_v1_add_listener(f, &listener, NULL);
+  }
+  zwlr_layer_surface_v1_set_anchor(l, ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP |
+                                          ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM |
+                                          ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
+                                          ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
+  zwlr_layer_surface_v1_set_size(l, 0, 0);
+  zwlr_layer_surface_v1_set_keyboard_interactivity(l, 1);
+  wl_surface_commit(surface);
+  while (!ready)
+    dispatch();
+  double shorter = fmin(available_w, available_h);
+  double scale = fmin(1.5, fmax(1, 1 + (shorter - 1080) / 2160));
+  scale =
+      fmin(scale, fmin((available_w - 24) / 680., (available_h - 24) / 472.));
+  if (scale < .4)
+    die("output too small");
+  int width = lround(680 * scale), height = lround(472 * scale);
+  zwlr_layer_surface_v1_set_anchor(l, 0);
+  zwlr_layer_surface_v1_set_size(l, width, height);
+  if (density != 1) {
+    struct wp_viewport *v = wp_viewporter_get_viewport(viewporter, surface);
+    wp_viewport_set_destination(v, width, height);
+  }
+  unit = scale * density;
+  W = px(680);
+  H = px(472);
+  const int SIZE = W * H * 4;
+  int fd = memfd_create("picker", MFD_CLOEXEC);
+  if (fd < 0 || ftruncate(fd, SIZE * 2))
+    die("Wayland client failure");
+  char *pixels =
+      mmap(NULL, SIZE * 2, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+  if (pixels == MAP_FAILED)
+    die("Wayland client failure");
+  struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, SIZE * 2);
+  close(fd);
+  for (int i = 0; i < 2; i++) {
+    frames[i].buffer = wl_shm_pool_create_buffer(pool, i * SIZE, W, H, W * 4,
+                                                 WL_SHM_FORMAT_ARGB8888);
+    wl_buffer_add_listener(frames[i].buffer, &buffers, &frames[i]);
+    frames[i].image = pixman_image_create_bits(
+        PIXMAN_a8r8g8b8, W, H, (uint32_t *)(pixels + i * SIZE), W * 4);
+  }
+  wl_shm_pool_destroy(pool);
+  if (!fcft_init(FCFT_LOG_COLORIZE_NEVER, false, FCFT_LOG_CLASS_ERROR))
+    die("could not initialize fcft");
+  char spec[96];
+  const char *name = spec;
+  snprintf(spec, sizeof spec, "Inter,sans-serif:pixelsize=%d:weight=medium",
+           px(17));
+  label_font = fcft_from_name(1, &name, NULL);
+  snprintf(spec, sizeof spec, "Inter,sans-serif:pixelsize=%d", px(22));
+  query_font = fcft_from_name(1, &name, NULL);
+  if (!label_font || !query_font)
+    die("could not load sans-serif font");
+}
+// An abstract datagram socket exists exactly as long as the picker.
+// A second invocation can queue a dismissal even during startup.
+static int toggle_fd = -1;
+void toggle_menu(const char *mode) {
+  const char *display_name = getenv("WAYLAND_DISPLAY");
+  const char *runtime = getenv("XDG_RUNTIME_DIR");
+  struct sockaddr_un addr = {.sun_family = AF_UNIX};
+  snprintf(addr.sun_path + 1, sizeof addr.sun_path - 1, "lunch-%u-%x-%x-%s",
+           getuid(), g_str_hash(runtime ? runtime : ""),
+           g_str_hash(display_name ? display_name : "wayland-0"), mode);
+  toggle_fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+  int enable = 1;
+  if (toggle_fd < 0 || setsockopt(toggle_fd, SOL_SOCKET, SO_PASSCRED, &enable,
+                                  sizeof enable) < 0)
+    die("cannot create toggle socket");
+  socklen_t len =
+      offsetof(struct sockaddr_un, sun_path) + 1 + strlen(addr.sun_path + 1);
+  if (bind(toggle_fd, (struct sockaddr *)&addr, len) == 0)
+    return;
+  if (errno != EADDRINUSE)
+    die("cannot bind toggle socket");
+  if (sendto(toggle_fd, "x", 1, 0, (struct sockaddr *)&addr, len) == 1)
+    exit(0);
+  if (errno == ECONNREFUSED &&
+      bind(toggle_fd, (struct sockaddr *)&addr, len) == 0)
+    return;
+  die("cannot dismiss existing menu");
+}
+
+static void receive_toggle(void) {
+  union {
+    struct cmsghdr align;
+    char data[CMSG_SPACE(sizeof(struct ucred))];
+  } control;
+  char byte;
+  struct iovec vec = {&byte, 1};
+  struct msghdr msg = {.msg_iov = &vec,
+                       .msg_iovlen = 1,
+                       .msg_control = control.data,
+                       .msg_controllen = sizeof control.data};
+  if (recvmsg(toggle_fd, &msg, 0) != 1 || byte != 'x')
+    return;
+  struct cmsghdr *c = CMSG_FIRSTHDR(&msg);
+  if (c && c->cmsg_level == SOL_SOCKET && c->cmsg_type == SCM_CREDENTIALS &&
+      ((struct ucred *)CMSG_DATA(c))->uid == getuid())
+    exit(1);
+}
+
+int next_key(void) {
+  while (head == tail) {
+    if (repeat_key || toggle_fd >= 0) {
+      if (wl_display_flush(display) < 0 && errno != EAGAIN)
+        die("Wayland flush failed");
+      struct pollfd fds[] = {
+          {.fd = wl_display_get_fd(display), .events = POLLIN},
+          {.fd = toggle_fd, .events = POLLIN}};
+      int ret = poll(fds, 2, repeat_key ? repeat_ms : -1);
+      if (ret < 0 && errno == EINTR)
+        continue;
+      if (ret < 0)
+        die("keyboard poll failed");
+      if (ret == 0) {
+        repeat_ms = interval_ms;
+        return repeat_key;
+      }
+      if (fds[1].revents) {
+        receive_toggle();
+        continue;
+      }
+    }
+    dispatch();
+  }
+  return keys[head++ % 128];
+}
+void present(void) {
+  current->busy = 1;
+  wl_surface_attach(surface, current->buffer, 0, 0);
+  wl_surface_damage(surface, 0, 0, INT32_MAX, INT32_MAX);
+  wl_surface_commit(surface);
+  wl_display_flush(display);
+}
+
+void close_menu(void) {
+  if (toggle_fd >= 0)
+    close(toggle_fd);
+  wl_display_disconnect(display);
+}
+
+// Fill the middle spans directly. Only the corner pixels need coverage.
+static void rounded(int x, int y, int w, int h, int radius, uint32_t color) {
+  uint32_t *pixels = pixman_image_get_data(current->image);
+  for (int i = 0; i < h; i++) {
+    int edge = i < h - i - 1 ? i : h - i - 1;
+    double inset = 0;
+    if (edge < radius) {
+      double dy = radius - edge - .5;
+      inset = radius - sqrt(radius * radius - dy * dy);
+    }
+    int off = (int)inset;
+    uint32_t *row = pixels + (y + i) * W + x;
+    for (int k = off + 1; k < w - off - 1; k++)
+      row[k] = color;
+    int a = (int)((1 - (inset - off)) * 255);
+    uint32_t mixed = 0;
+    for (int shift = 0; shift < 32; shift += 8) {
+      unsigned src = (color >> shift) & 255, dst = (row[off] >> shift) & 255;
+      mixed |= ((src * a + dst * (255 - a)) / 255) << shift;
+    }
+    row[off] = row[w - off - 1] = mixed;
+  }
+}
+
+void begin(int rows) {
+  while (frames[0].busy && frames[1].busy)
+    dispatch();
+  current = frames[0].busy ? &frames[1] : &frames[0];
+  int h = px(88 + 48 * rows);
+  int border = 1;
+  memset(pixman_image_get_data(current->image), 0, W * H * 4);
+  rounded(0, 0, W, h, px(19), colors.border);
+  rounded(border, border, W - 2 * border, h - 2 * border, px(19) - border,
+          colors.background);
+  rounded(1, px(68), W - 2, 1, 0, colors.divider);
+}
+
+static void highlight(int y) {
+  rounded(px(10), y + px(1), W - 2 * px(10), px(46), px(10), colors.highlight);
+  // A compact return key on the active row.
+  int x = W - px(56);
+  rounded(x, y + px(13), px(32), px(22), px(6), colors.keycap);
+  uint32_t line = colors.symbol;
+  int stroke = px(1.5);
+  rounded(x + px(9), y + px(25), px(14), stroke, 0, line);
+  rounded(x + px(23) - stroke, y + px(19), stroke, px(7), 0, line);
+  for (int i = 0; i < px(4); i++) {
+    rounded(x + px(9) + i, y + px(25) - i, stroke, stroke, 0, line);
+    rounded(x + px(9) + i, y + px(25) + i, stroke, stroke, 0, line);
+  }
+}
+
+static int advance_to(const struct fcft_text_run *run, int cursor) {
+  int width = 0;
+  for (size_t i = 0; i < run->count && run->cluster[i] < cursor; i++)
+    width += run->glyphs[i]->advance.x;
+  return width;
+}
+
+void draw_text(int row, const uint32_t *text, int len, int cursor, int anchor,
+               int selected, int muted, const char *icon) {
+  int y = row ? px(78 + (row - 1) * 48) : 0;
+  int center = row ? y + px(24) : px(34);
+  int x = px(26);
+  if (selected)
+    highlight(y);
+  if (icon) {
+    int size = px(28);
+    if (!draw_icon(current->image, icon, x, center - size / 2, size)) {
+      for (int i = 0; i < 4; i++)
+        rounded(x + px(3 + 12 * (i % 2)), center + px(-11 + 12 * (i / 2)),
+                px(10), px(10), px(3), colors.muted);
+    }
+    x += px(44);
+  }
+  struct fcft_font *font = row ? label_font : query_font;
+  int baseline = center + (font->ascent - font->descent) / 2;
+  int caret = x;
+  if (len) {
+    struct fcft_text_run *run =
+        fcft_rasterize_text_run_utf32(font, len, text, FCFT_SUBPIXEL_NONE);
+    if (!run)
+      die("fcft text shaping unavailable");
+    int right = W - px(selected ? 70 : 24);
+    int left = x;
+    if (!row) {
+      int offset = advance_to(run, cursor);
+      if (x + offset >= right)
+        x = right - offset - px(2);
+      caret = x + offset;
+      if (anchor != cursor) {
+        int other = x + advance_to(run, anchor);
+        int start = fmax(left, fmin(other, caret));
+        int end = fmin(right, fmax(other, caret));
+        if (end > start)
+          rounded(start, px(18), end - start, px(32), 0, colors.selection);
+      }
+    }
+    pixman_region32_t clip;
+    pixman_region32_init_rect(&clip, left - px(1), y, right - left + px(1),
+                              row ? px(48) : px(68));
+    pixman_image_set_clip_region32(current->image, &clip);
+    pixman_region32_fini(&clip);
+    for (size_t i = 0; i < run->count && x < right; i++) {
+      const struct fcft_glyph *g = run->glyphs[i];
+      pixman_image_composite32(
+          PIXMAN_OP_OVER,
+          g->is_color_glyph ? g->pix : (muted ? secondary : ink),
+          g->is_color_glyph ? NULL : g->pix, current->image, 0, 0, 0, 0,
+          x + g->x, baseline - g->y, g->width, g->height);
+      x += g->advance.x;
+    }
+    pixman_image_set_clip_region32(current->image, NULL);
+    fcft_text_run_destroy(run);
+  }
+  if (!row && anchor == cursor)
+    rounded(caret - (muted ? px(4) : 0), px(20), px(2), px(28), 0,
+            colors.accent);
+}

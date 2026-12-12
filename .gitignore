@@ -1,0 +1,9 @@
+/bench/out/
+/bin/
+/cmd/lunch/layer.h
+/cmd/lunch/layer.c
+/cmd/lunch/xdg.c
+/cmd/lunch/viewport.h
+/cmd/lunch/viewport.c
+/cmd/lunch/fractional.h
+/cmd/lunch/fractional.c

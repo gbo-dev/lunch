@@ -1,0 +1,25 @@
+#include <stdint.h>
+#define DELETE_WORD 0x10000
+#define DELETE_NEXT_WORD 0x10003
+#define WORD_LEFT 0x10001
+#define WORD_RIGHT 0x10002
+#define SHIFT_MASK (1 << 20)
+typedef struct {
+  uint32_t background, foreground, accent, border, divider, muted, highlight,
+      selection, keycap, symbol;
+} palette;
+void toggle_menu(const char *mode);
+void open_menu(void);
+void apply_palette(palette theme);
+void close_menu(void);
+int next_key(void);
+void begin(int rows);
+void draw_text(int row, const uint32_t *text, int len, int cursor, int anchor,
+               int selected, int muted, const char *icon);
+void present(void);
+typedef struct application {
+  const char *name, *path, *id;
+  char *keywords, *icon;
+  struct application *next;
+} application;
+application *applications(void);

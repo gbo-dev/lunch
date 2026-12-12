@@ -1,0 +1,98 @@
+# Using Lunch
+
+## Build
+
+Use Linux with a Wayland compositor supporting layer-shell. Building requires
+Go 1.24+, cgo, a C compiler, just, pkg-config, wayland-scanner and
+wayland-protocols. Native dependencies are Wayland, xkbcommon, fcft with
+text shaping, Pixman, GIO (gio-unix), libpng and resvg. App activation
+uses the `gio` executable.
+
+`just build` generates the protocol bindings and builds `bin/lunch`.
+Run `just` to list recipes, `just test` for Go tests or `just bindings`
+before using Go tools directly in a fresh checkout.
+
+## Shortcuts
+
+Bind the binary directly. Rebuilding updates both shortcuts. For example,
+inside niri's `binds` block, substitute the absolute path to your checkout.
+
+```kdl
+Mod+Space repeat=false { spawn "/path/to/lunch/bin/lunch"; }
+Mod+Shift+Escape repeat=false { spawn "/path/to/lunch/bin/lunch" "power"; }
+```
+
+Press the same shortcut again to dismiss. The second invocation exits 0
+and the dismissed menu exits 1. Each menu toggles separately per display.
+
+| Keys | Action |
+| --- | --- |
+| ↑ / ↓, Page Up / Down | Move by a row or page |
+| ← / →, Home / End | Move the cursor. Ctrl+← / → jumps by word |
+| Shift with cursor movement, Ctrl+A | Extend the selection or select all |
+| Backspace / Delete, Ctrl+U | Delete the selection or one character, or clear the query |
+| Ctrl+W / Ctrl+Backspace, Ctrl+Delete | Delete a word backward or forward |
+
+## Search and history
+
+App names rank by exact match, prefix, word start and subsequence. Keywords,
+generic names and executables are also searchable. Usage orders an empty
+query and breaks ties within a match class, then names sort alphabetically.
+
+Each successful `gio launch` adds a point. Its weight halves every 14 days.
+Remove `$XDG_STATE_HOME/lunch/usage.json` (default
+`~/.local/state/lunch/usage.json`) to reset ranking.
+
+## Dmenu
+
+```sh
+fc-list --format='%{family[0]}\n' | sort -u | ./bin/lunch --dmenu
+```
+
+Provide finite, newline-separated input with lines shorter than 16 MiB.
+Ties retain input order. Selection prints the chosen line with a newline
+and exits 0. Cancellation prints nothing and exits 1. Input errors exit 2.
+
+## Configuration
+
+Lunch reads `$XDG_CONFIG_HOME/lunch/config.yaml` on each invocation,
+defaulting to `~/.config/lunch/config.yaml`. All settings are optional.
+
+```yaml
+theme: Midnight
+power:
+  lock: [swaylock, -f]
+```
+
+Use a theme name or supply colors directly under `theme`. Omit it for Default.
+Add optional palettes in `themes.yaml` alongside `config.yaml`. Choose unique
+names distinct from the [bundled themes](../cmd/lunch/themes.yaml), Default
+and Configured. Quote hex colors because YAML treats `#` as a comment.
+
+```yaml
+- name: Ocean
+  background: "#102333"
+  accent: "#75CFFF"
+```
+
+**Change Theme.** Search for this command in the app list. Default stays first.
+The active theme is highlighted. Type or use ↑ and ↓ to preview, Enter to save,
+or Escape to restore the previous theme and search. Lunch remembers your choice in
+`$XDG_STATE_HOME/lunch/theme.yaml` until the configured theme name changes.
+Inline colors appear as **Configured**.
+
+**Theme.** Use `#RRGGBB` colors. Set `background` alone for automatic light or
+dark `foreground` and `accent`, or supply all three. The accent colors the
+caret. Override individual roles with `border`, `divider`, `highlight`
+(active row), `selection` (query text background) or `muted` (hints).
+
+**Power.** Each command is an executable and arguments, without shell expansion.
+An empty array or unavailable executable hides the action. Lock runs immediately.
+Other actions default to Cancel. Press Down then Enter to confirm.
+
+| Setting | Default |
+| --- | --- |
+| `lock` | `swaylock -f` |
+| `shutdown` | `systemctl poweroff` |
+| `reboot` | `systemctl reboot` |
+| `logout` | Quit niri when `NIRI_SOCKET` is set. Configure explicitly elsewhere |

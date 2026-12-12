@@ -1,0 +1,184 @@
+package main
+
+import (
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+type item struct {
+	label, folded, keywords string
+	app                     *desktop
+}
+
+func entry(name string) item { return item{label: name, folded: strings.ToLower(name)} }
+
+func rank(text, query string) int {
+	if query == "" || text == query {
+		return 0
+	}
+	if strings.HasPrefix(text, query) {
+		return 1
+	}
+	rest := query
+	next, width := utf8.DecodeRuneInString(rest)
+	boundary := true
+	for i, r := range text {
+		if boundary && strings.HasPrefix(text[i:], query) {
+			return 2
+		}
+		boundary = !unicode.IsLetter(r) && !unicode.IsNumber(r)
+		if r == next && width > 0 {
+			rest = rest[width:]
+			next, width = utf8.DecodeRuneInString(rest)
+		}
+	}
+	if rest == "" {
+		return 3
+	}
+	return -1
+}
+
+type picker struct {
+	items                      []item
+	query                      []rune
+	cursor, anchor, pos, first int
+	hits                       []int
+	buckets                    [4][]int
+}
+
+func (p *picker) filter() {
+	q := strings.ToLower(string(p.query))
+	for k := range p.buckets {
+		p.buckets[k] = p.buckets[k][:0]
+	}
+	for i, it := range p.items {
+		k := rank(it.folded, q)
+		if k < 0 && it.keywords != "" && strings.Contains(it.keywords, q) {
+			k = 3
+		}
+		if k >= 0 {
+			p.buckets[k] = append(p.buckets[k], i)
+		}
+	}
+	p.hits = p.hits[:0]
+	for _, b := range p.buckets {
+		p.hits = append(p.hits, b...)
+	}
+	p.pos, p.first = 0, 0
+}
+
+func (p *picker) selectRow(row int) {
+	p.pos = max(0, min(len(p.hits)-1, row))
+	p.first = max(p.pos-7, min(p.first, p.pos))
+}
+
+func (p *picker) selection() (int, int) {
+	return min(p.cursor, p.anchor), max(p.cursor, p.anchor)
+}
+
+func wordChar(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r) || r == '_'
+}
+
+// Move past whitespace and one word or punctuation run in either direction.
+func (p *picker) wordBoundary(step int) int {
+	pos := p.cursor
+	offset := min(step, 0)
+	started, word := false, false
+	for i := pos + offset; i >= 0 && i < len(p.query); i += step {
+		r := p.query[i]
+		if started {
+			if unicode.IsSpace(r) || wordChar(r) != word {
+				break
+			}
+		} else if !unicode.IsSpace(r) {
+			started, word = true, wordChar(r)
+		}
+		pos += step
+	}
+	return pos
+}
+
+func (p *picker) edit(key int) {
+	extend := key < -shiftMask
+	if extend {
+		key += shiftMask
+	}
+	lo, hi := p.selection()
+	switch key {
+	case selectAll:
+		p.anchor, p.cursor = 0, len(p.query)
+		return
+	case left, right, wordLeft, wordRight, home, end:
+		switch key {
+		case left:
+			p.cursor = max(0, p.cursor-1)
+			if !extend && lo != hi {
+				p.cursor = lo
+			}
+		case right:
+			p.cursor = min(len(p.query), p.cursor+1)
+			if !extend && lo != hi {
+				p.cursor = hi
+			}
+		case wordLeft:
+			p.cursor = p.wordBoundary(-1)
+		case wordRight:
+			p.cursor = p.wordBoundary(1)
+		case home:
+			p.cursor = 0
+		case end:
+			p.cursor = len(p.query)
+		}
+		if !extend {
+			p.anchor = p.cursor
+		}
+		return
+	case up, down, pageUp, pageDown:
+		delta := 1
+		if key == pageUp || key == pageDown {
+			delta = 8
+		}
+		if key == up || key == pageUp {
+			delta = -delta
+		}
+		p.selectRow(p.pos + delta)
+		return
+	case clearQuery:
+		lo, hi = 0, len(p.query)
+	case deleteWord:
+		if lo == hi {
+			lo = p.wordBoundary(-1)
+		}
+	case deleteNextWord:
+		if lo == hi {
+			hi = p.wordBoundary(1)
+		}
+	case backspace:
+		if lo == hi {
+			lo = max(0, lo-1)
+		}
+	case deleteKey:
+		if lo == hi {
+			hi = min(len(p.query), hi+1)
+		}
+	default:
+		if key < 32 || !unicode.IsPrint(rune(key)) {
+			return
+		}
+	}
+	if lo == hi && key < 0 {
+		return
+	}
+	p.query = append(p.query[:lo], p.query[hi:]...)
+	p.cursor = lo
+	if key >= 0 {
+		p.query = append(p.query, 0)
+		copy(p.query[lo+1:], p.query[lo:])
+		p.query[lo] = rune(key)
+		p.cursor++
+	}
+	p.anchor = p.cursor
+	p.filter()
+}
