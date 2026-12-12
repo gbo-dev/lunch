@@ -23,3 +23,4 @@ typedef struct application {
   struct application *next;
 } application;
 application *applications(void);
+void launch_application(const char *path);

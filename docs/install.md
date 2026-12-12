@@ -1,6 +1,19 @@
 # Install Lunch
 
-Lunch runs on Linux with a Wayland compositor that supports layer-shell.
+## Runtime requirements
+
+Lunch needs Linux and a Wayland compositor that supports layer-shell
+(`zwlr_layer_shell_v1`).
+
+| Library | Required by the release archives |
+| --- | --- |
+| GNU C Library and GCC runtime | glibc 2.43+ and `libgcc_s.so.1` |
+| Wayland and keyboard input | `libwayland-client.so.0`, `libxkbcommon.so.0` |
+| Text, rendering and icons | `libfcft.so.4`, `libpixman-1.so.0`, `libpng16.so.16` |
+| GLib | `libglib-2.0.so.0`, `libgio-2.0.so.0`, `libgobject-2.0.so.0` |
+
+**v0.1.0** also uses GLib’s `gio` command to open apps from desktop entries.
+Check with `gio help launch`. Current source builds call GIO directly.
 
 ## From a release
 
@@ -14,8 +27,8 @@ tar -xzf "$name.tar.gz"
 install -Dm755 "$name/lunch" "$HOME/.local/bin/lunch"
 ```
 
-The Ubuntu 26.04 builds need compatible system libraries for Wayland,
-xkbcommon, fcft, Pixman, GLib, GIO and libpng. They include resvg.
+The archives include resvg. If `ldd --version` reports glibc older than 2.43,
+build from source.
 
 ## From source
 
@@ -54,10 +67,8 @@ packages them separately.
 | libxkbcommon | Keyboard input |
 | fcft with text shaping | Font selection and text rendering |
 | Pixman | Software rendering |
-| GLib and GIO (`gio-unix-2.0`) | Desktop application discovery |
+| GLib and GIO (`gio-unix-2.0`) | Desktop application discovery and launch |
 | libpng and resvg | PNG and SVG application icons |
-
-Lunch also needs the `gio` command at runtime to open applications.
 
 ## Development
 

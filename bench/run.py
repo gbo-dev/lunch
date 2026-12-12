@@ -206,7 +206,8 @@ def smoke():
                     DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent")
     history = root / "state/lunch/usage.json"
     assert not history.exists()
-    check([], ["fruit", *enter], **isolated)
+    # Launch an absolute Exec with no gio command on PATH.
+    check([], ["fruit", *enter], PATH=runtime, **isolated)
     for _ in range(50):
         if target.exists():
             break
@@ -217,10 +218,10 @@ def smoke():
     stats = json.loads(history.read_text())
     assert list(stats) == ["sample.desktop"] and stats["sample.desktop"]["score"] > 1.9
     previous = history.read_bytes()
-    stub = root / "gio"
-    stub.write_text("#!/bin/sh\nexit 1\n")
-    stub.chmod(0o700)
-    check([], ["alpha", *enter], status=2, PATH=runtime, **isolated)
+    # An invalid working directory makes the launch fail after discovery.
+    (apps / "broken.desktop").write_text(
+        f'[Desktop Entry]\nType=Application\nName=Broken\nExec=/usr/bin/true\nPath={root}/missing\n')
+    check([], ["broken", *enter], status=2, **isolated)
     assert history.read_bytes() == previous
 
     # No real power commands or user configuration in the test session.

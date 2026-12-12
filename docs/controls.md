@@ -37,7 +37,7 @@ App names rank by exact match, prefix, word start and subsequence. Keywords,
 generic names and executables are also searchable. Usage orders an empty
 query and breaks ties within a match class, then names sort alphabetically.
 
-Each successful `gio launch` adds a point. Its weight halves every 14 days.
+Each successful app launch adds a point. Its weight halves every 14 days.
 Remove `$XDG_STATE_HOME/lunch/usage.json` (default
 `~/.local/state/lunch/usage.json`) to reset ranking.
 

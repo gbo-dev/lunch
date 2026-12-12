@@ -1,6 +1,6 @@
 # Lunch
 
-A keyboard launcher for Linux and Wayland.
+A keyboard launcher for Linux. Requires a Wayland compositor with [layer-shell support](docs/install.md#runtime-requirements).
 
 Built for low latency and a small memory footprint. No daemon or background indexer.
 

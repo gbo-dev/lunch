@@ -70,6 +70,12 @@ func applications() []item {
 	return items
 }
 
+func launchDesktop(path string) {
+	file := C.CString(path)
+	C.launch_application(file)
+	C.free(unsafe.Pointer(file))
+}
+
 func toggle(mode string) {
 	name := C.CString(mode)
 	C.toggle_menu(name)

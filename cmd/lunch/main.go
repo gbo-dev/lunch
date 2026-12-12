@@ -158,11 +158,7 @@ func main() {
 
 func launchApp(app *desktop) {
 	closeMenu()
-	cmd := exec.Command("gio", "launch", app.path)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	if err := cmd.Run(); err != nil {
-		fail(err.Error())
-	}
+	launchDesktop(app.path)
 	if err := recordLaunch(app.id); err != nil {
 		os.Stderr.WriteString("lunch: could not save usage: " + err.Error() + "\n")
 	}

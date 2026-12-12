@@ -38,6 +38,20 @@ application *applications(void) {
   return head;
 }
 
+void launch_application(const char *path) {
+  g_autoptr(GDesktopAppInfo) app = g_desktop_app_info_new_from_filename(path);
+  if (!app) {
+    g_printerr("lunch: cannot load %s\n", path);
+    exit(2);
+  }
+  g_autoptr(GAppLaunchContext) context = g_app_launch_context_new();
+  g_autoptr(GError) error = NULL;
+  if (!g_app_info_launch(G_APP_INFO(app), NULL, context, &error)) {
+    g_printerr("lunch: cannot launch %s: %s\n", path, error->message);
+    exit(2);
+  }
+}
+
 static pixman_image_t *decode(const char *file, int size) {
   pixman_image_t *image = NULL;
   if (g_str_has_suffix(file, ".svg")) {

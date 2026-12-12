@@ -25,7 +25,7 @@ Build on each target architecture (Linux amd64 or arm64). Use the
 curl, tar with xz and gzip, sha256sum, readelf and Rust 1.89+ with Cargo
 and the standard library copyright documentation. The release build
 supplies its own resvg header and statically links the pinned resvg C API.
-Other native libraries and the `gio` command come from the target system.
+See [runtime requirements](install.md#runtime-requirements) for the shared libraries.
 
 ```sh
 just package v0.1.0
