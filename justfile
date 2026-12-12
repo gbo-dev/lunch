@@ -21,21 +21,15 @@ bench-build:
 
 # Compare both pickers with Fuzzel on a private headless display
 bench runs="100": bench-build
-    python bench/run.py {{ quote(runs) }}
+    python3 bench/run.py {{ quote(runs) }}
 
 # Summarize the original Go versus Zig comparison
 bench-report:
-    python bench/report.py
+    python3 bench/report.py
 
 # Generate the client protocol bindings
 bindings:
-    @wayland-scanner client-header bench/layer.xml cmd/lunch/layer.h
-    @wayland-scanner private-code bench/layer.xml cmd/lunch/layer.c
-    @wayland-scanner private-code "$(pkg-config --variable=pkgdatadir wayland-protocols)/stable/xdg-shell/xdg-shell.xml" cmd/lunch/xdg.c
-    @wayland-scanner client-header "$(pkg-config --variable=pkgdatadir wayland-protocols)/stable/viewporter/viewporter.xml" cmd/lunch/viewport.h
-    @wayland-scanner private-code "$(pkg-config --variable=pkgdatadir wayland-protocols)/stable/viewporter/viewporter.xml" cmd/lunch/viewport.c
-    @wayland-scanner client-header "$(pkg-config --variable=pkgdatadir wayland-protocols)/staging/fractional-scale/fractional-scale-v1.xml" cmd/lunch/fractional.h
-    @wayland-scanner private-code "$(pkg-config --variable=pkgdatadir wayland-protocols)/staging/fractional-scale/fractional-scale-v1.xml" cmd/lunch/fractional.c
+    @sh scripts/bindings.sh
 
 # Build the development executable at bin/lunch
 build: bindings
@@ -45,7 +39,7 @@ build: bindings
 install: build
     install -Dm755 bin/lunch "$HOME/.local/bin/lunch"
 
-# Lunch installed applications, or pass power or --dmenu
+# Open installed applications, or pass power or --dmenu
 [positional-arguments]
 run *args: build
     @./bin/lunch "$@"
@@ -57,17 +51,17 @@ test: bindings
 # Run the real CLI on a private display with stubbed power commands
 smoke: build
     sh bench/trace.sh
-    python bench/run.py smoke
+    python3 bench/run.py smoke
 
 # Benchmark the Go launcher against Fuzzel
 bench-lunch runs="100": build
     sh bench/trace.sh
-    python bench/run.py lunch {{ quote(runs) }}
+    python3 bench/run.py lunch {{ quote(runs) }}
 
 # Measure startup and memory with the installed application catalog
 bench-apps: build
     sh bench/trace.sh
-    python bench/run.py apps
+    python3 bench/run.py apps
 
 # Capture both README images on a private desktop
 screenshots wallpaper="": build
