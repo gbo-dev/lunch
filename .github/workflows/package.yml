@@ -52,7 +52,7 @@ jobs:
           ARCH: ${{ matrix.arch }}
           VERSION: ${{ inputs.version }}
         run: |
-          name="lunch-$VERSION-linux-$ARCH"
+          name="lunch-v${VERSION#v}-linux-$ARCH"
           sha256sum -c "$name.tar.gz.sha256"
           tar -xzf "$name.tar.gz"
           test -s "$name/LICENSE"

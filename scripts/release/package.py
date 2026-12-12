@@ -108,6 +108,7 @@ def notices(src, target, dest):
 
 
 def package(version):
+    version = "v" + version.removeprefix("v")
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?", version):
         sys.exit("Expected a version like v0.1.0 or v0.1.0-rc.1")
     arch = output("go", "env", "GOHOSTARCH")

@@ -11,6 +11,7 @@ just release v0.1.0
 gh workflow run package.yml --ref main -f version=v0.1.0
 ```
 
+Both `0.1.0` and `v0.1.0` produce archives named `lunch-v0.1.0-linux-<arch>.tar.gz`.
 Each Ubuntu 26.04 runner tests a native build and verifies the extracted archive.
 Download the amd64 and arm64 artifacts from the run within seven days.
 The workflow creates no tags or releases.
