@@ -274,7 +274,7 @@ void open_menu(const char *family) {
   wl_seat_add_listener(seat, &seats, NULL);
   surface = wl_compositor_create_surface(compositor);
   struct zwlr_layer_surface_v1 *l = zwlr_layer_shell_v1_get_layer_surface(
-      shell, surface, NULL, ZWLR_LAYER_SHELL_V1_LAYER_TOP, "lunch");
+      shell, surface, NULL, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, "lunch");
   zwlr_layer_surface_v1_add_listener(l, &layers, NULL);
   // Ask the compositor for the active output's usable logical size without
   // allocating or mapping a fullscreen buffer. Only the panel is mapped.
