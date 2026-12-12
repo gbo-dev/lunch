@@ -68,3 +68,7 @@ bench-lunch runs="100": build
 bench-apps: build
     sh bench/trace.sh
     python bench/run.py apps
+
+# Capture both README images on a private desktop
+screenshots wallpaper="": build
+    bash scripts/screenshots.sh {{ quote(wallpaper) }}
