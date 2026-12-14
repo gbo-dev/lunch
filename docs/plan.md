@@ -8,6 +8,9 @@
    entry overrides and session power inhibitors outside the stubbed tests.
 3. Evaluate the [extension proposal](adr/0002-extensions.md) with a real
    tool that outgrows plain dmenu input.
+4. Test the amd64 and arm64 [release archives](releases.md) on systems
+   with glibc 2.39. Verify native dependencies and performance on both
+   architectures before lowering the documented glibc minimum.
 
 ## Known limits
 
