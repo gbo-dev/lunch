@@ -61,7 +61,9 @@ static void global(void *d, struct wl_registry *r, uint32_t id,
   BIND(shm, wl_shm);
   BIND(viewporter, wp_viewporter);
   BIND(fractional, wp_fractional_scale_manager_v1);
-  BIND(shell, zwlr_layer_shell_v1);
+  if (!strcmp(name, zwlr_layer_shell_v1_interface.name))
+    shell = wl_registry_bind(r, id, &zwlr_layer_shell_v1_interface,
+                             version < 4 ? version : 4);
   if (!strcmp(name, wl_seat_interface.name) && !seat)
     seat =
         wl_registry_bind(r, id, &wl_seat_interface, version < 4 ? version : 4);
@@ -290,7 +292,10 @@ void open_menu(const char *family) {
                                           ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
                                           ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
   zwlr_layer_surface_v1_set_size(l, 0, 0);
-  zwlr_layer_surface_v1_set_keyboard_interactivity(l, 1);
+  zwlr_layer_surface_v1_set_keyboard_interactivity(
+      l, zwlr_layer_shell_v1_get_version(shell) >= 4
+             ? ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND
+             : ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE);
   wl_surface_commit(surface);
   while (!ready)
     dispatch();
