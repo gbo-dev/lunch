@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -12,9 +14,6 @@ func TestPalette(t *testing.T) {
 	defaults := readConfig().Theme.resolve()
 	if defaults.Divider == defaults.Border {
 		t.Fatal("divider should be softer than the border")
-	}
-	if err := os.Mkdir(filepath.Join(dir, "lunch"), 0700); err != nil {
-		t.Fatal(err)
 	}
 	file := filepath.Join(dir, "lunch", "config.yaml")
 	if err := os.WriteFile(file, []byte(`theme:
@@ -60,5 +59,56 @@ func TestCustomTheme(t *testing.T) {
 	}
 	if got := themeOptions(readConfig().Theme).current().Name; got != "Midnight" {
 		t.Fatalf("config change should override saved selection, got %s", got)
+	}
+}
+
+func TestBackgroundSettings(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	defaults := readConfig().Background
+	if defaults.Search != (finish{"Dusk", 55, 1}) || defaults.List != (finish{"Off", 55, 1}) {
+		t.Fatalf("unexpected defaults: %+v", defaults)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "lunch", "config.yaml"), []byte(`background:
+  search: {glow: 0, grain: 0}
+  list: {style: Violet, grain: 0.5}
+`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	got := readConfig().Background
+	if got.Search != (finish{"Dusk", 0, 0}) || got.List != (finish{"Violet", 55, .5}) {
+		t.Fatalf("unexpected overrides: %+v", got)
+	}
+}
+
+func TestBackgroundValidation(t *testing.T) {
+	for _, f := range []finish{{"Unknown", 55, 1}, {"Dusk", -1, 1}, {"Graphite", 55, 101}} {
+		if f.validate() == nil {
+			t.Errorf("accepted %+v", f)
+		}
+	}
+}
+
+func TestConfigTemplate(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	defaults := readConfig()
+	path := filepath.Join(dir, "lunch", "config.yaml")
+	data, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(data, configTemplate) {
+		t.Fatalf("missing or incomplete config template: %v", err)
+	}
+	if !reflect.DeepEqual(readConfig(), defaults) {
+		t.Fatal("generated config changed defaults")
+	}
+	custom := []byte("compact: true # keep this comment\n")
+	if err := os.WriteFile(path, custom, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if !readConfig().Compact {
+		t.Fatal("ignored existing config")
+	}
+	if data, err := os.ReadFile(path); err != nil || !bytes.Equal(data, custom) {
+		t.Fatal("rewrote existing config")
 	}
 }

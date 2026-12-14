@@ -9,7 +9,11 @@ typedef struct {
       selection, keycap, symbol;
 } palette;
 void toggle_menu(const char *mode);
-void open_menu(const char *family);
+typedef struct {
+  enum { PLAIN, GRAPHITE, DUSK, VIOLET } style;
+  float glow, grain;
+} finish;
+void open_menu(const char *family, finish search, finish list);
 void apply_palette(palette theme);
 void close_menu(void);
 int next_key(void);

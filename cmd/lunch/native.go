@@ -102,9 +102,24 @@ func fontPattern(family string) string {
 	return pattern.String()
 }
 
-func openMenu(t theme, family string) {
-	name := C.CString(fontPattern(family))
-	C.open_menu(name)
+func (f finish) native() C.finish {
+	result := C.finish{grain: C.float(f.Grain / 100)}
+	switch strings.ToLower(f.Style) {
+	case "off":
+		return C.finish{}
+	case "graphite":
+		result.style, result.glow = C.GRAPHITE, C.float(.035*f.Glow/100)
+	case "dusk":
+		result.style, result.glow = C.DUSK, C.float(.105*f.Glow/100)
+	case "violet":
+		result.style, result.glow = C.VIOLET, C.float(.095*f.Glow/100)
+	}
+	return result
+}
+
+func openMenu(t theme, cfg config) {
+	name := C.CString(fontPattern(cfg.Font))
+	C.open_menu(name, cfg.Background.Search.native(), cfg.Background.List.native())
 	C.free(unsafe.Pointer(name))
 	applyTheme(t)
 }

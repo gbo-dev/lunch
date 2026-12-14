@@ -56,7 +56,7 @@ func dmenu(cfg config) {
 	if err := in.Err(); err != nil {
 		fail(err.Error())
 	}
-	openMenu(themeOptions(cfg.Theme).current().Colors, cfg.Font)
+	openMenu(themeOptions(cfg.Theme).current().Colors, cfg)
 	i := pick(items, "Search", false)
 	if _, err := os.Stdout.WriteString(items[i].label + "\n"); err != nil {
 		fail(err.Error())
@@ -93,7 +93,7 @@ func power(cfg config) {
 	if len(items) == 0 {
 		fail("no power commands available")
 	}
-	openMenu(themeOptions(cfg.Theme).current().Colors, cfg.Font)
+	openMenu(themeOptions(cfg.Theme).current().Colors, cfg)
 	index := pick(items, "Power", false)
 	name := items[index].label
 	if name != "Lock" && pick([]item{entry("Cancel"), entry(name)}, name+"?", true) == 0 {
@@ -136,7 +136,7 @@ func main() {
 	// Desktop discovery and the initial Wayland handshake are independent.
 	catalog := make(chan []item, 1)
 	go func() { catalog <- applications() }()
-	openMenu(themes.current().Colors, cfg.Font)
+	openMenu(themes.current().Colors, cfg)
 	apps := <-catalog
 	p := picker{items: append(apps, entry("Change Theme")), compact: cfg.Compact}
 	p.filter()

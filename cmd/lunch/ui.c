@@ -248,17 +248,27 @@ static pixman_image_t *solid(uint32_t rgb) {
       &(pixman_color_t){((rgb >> 16) & 255) * 257, ((rgb >> 8) & 255) * 257,
                         (rgb & 255) * 257, 65535});
 }
+struct texture {
+  finish effect;
+  uint32_t *pixels;
+  int height;
+};
+static struct texture search_bg, list_bg;
+
 void apply_palette(palette theme) {
   if (ink)
     pixman_image_unref(ink);
   if (secondary)
     pixman_image_unref(secondary);
   colors = theme;
+  search_bg.height = list_bg.height = 0;
   ink = solid(colors.foreground);
   secondary = solid(colors.muted);
 }
 
-void open_menu(const char *family) {
+void open_menu(const char *family, finish search, finish list) {
+  search_bg.effect = search;
+  list_bg.effect = list;
   static const struct wl_registry_listener reg = {global, removed};
   static const struct wl_seat_listener seats = {.capabilities = caps,
                                                 .name = seat_name};
@@ -426,14 +436,75 @@ void present(void) {
 }
 
 void close_menu(void) {
+  free(search_bg.pixels);
+  free(list_bg.pixels);
   if (toggle_fd >= 0)
     close(toggle_fd);
   wl_display_disconnect(display);
 }
 
+// Cache only textured areas. The search field survives list height changes.
+static void prepare_texture(struct texture *bg, int top, int height) {
+  finish f = bg->effect;
+  if (!height || height == bg->height || (!f.glow && !f.grain))
+    return;
+  bg->pixels = g_realloc_n(bg->pixels, W * height, sizeof(uint32_t));
+  bg->height = height;
+
+  // Preblend the 64 levels of glow and grain into a temporary color table.
+  uint32_t table[64][64];
+  static const uint32_t tints[] = {[PLAIN] = 0,
+                                   [GRAPHITE] = 0xffffff,
+                                   [DUSK] = 0x8996e4,
+                                   [VIOLET] = 0xab8ce7};
+  for (int i = 0; i < 64; i++) {
+    for (int j = 0; j < 64; j++) {
+      float grain = f.grain * j / 63;
+      uint32_t pixel = 0xff000000;
+      for (int shift = 0; shift < 24; shift += 8) {
+        int base = (colors.background >> shift) & 255;
+        int tint = (tints[f.style] >> shift) & 255;
+        float glow = f.glow * i / 63 * tint / 255;
+        float value = 255 - (255 - base) * (1 - glow) * (1 - grain);
+        pixel |= (uint32_t)(value + .5f) << shift;
+      }
+      table[i][j] = pixel;
+    }
+  }
+
+  for (int i = 0; i < height; i++) {
+    uint32_t *row = bg->pixels + i * W;
+    float v = (float)i / height;
+    float dy = f.style == VIOLET ? (1 - v) / .92f : v / 1.5f;
+    float origin = f.style == VIOLET ? 1 : .04f;
+    float step = 1 / (W * (f.style == VIOLET ? .90f : .96f));
+    // Seed by position so typing and changing the list height never reshuffle
+    // grain.
+    uint32_t seed = (uint32_t)(top + i) * 2654435761u;
+    for (int x = 0; x < W; x++) {
+      seed ^= seed << 13;
+      seed ^= seed >> 17;
+      seed ^= seed << 5;
+      float intensity = 0;
+      if (f.glow) {
+        intensity = 1 - v;
+        if (f.style != GRAPHITE) {
+          float dx = (x - origin * W) * step;
+          intensity = 1 - sqrtf(dx * dx + dy * dy);
+        }
+      }
+      unsigned noise = seed >> 24;
+      row[x] =
+          table[MAX(0, (int)(intensity * 63 + .5f))][noise * noise >> 10];
+    }
+  }
+}
+
 // Fill the middle spans directly. Only the corner pixels need coverage.
-static void rounded(int x, int y, int w, int h, int radius, uint32_t color) {
+static void fill_rounded(int x, int y, int w, int h, int radius, uint32_t color,
+                         int panel) {
   uint32_t *pixels = pixman_image_get_data(current->image);
+  int split = px(68);
   for (int i = 0; i < h; i++) {
     int edge = i < h - i - 1 ? i : h - i - 1;
     double inset = 0;
@@ -443,16 +514,35 @@ static void rounded(int x, int y, int w, int h, int radius, uint32_t color) {
     }
     int off = (int)inset;
     uint32_t *row = pixels + (y + i) * W + x;
-    for (int k = off + 1; k < w - off - 1; k++)
-      row[k] = color;
+    int last = w - off - 1;
+    uint32_t edges[] = {row[off], row[last]};
+    int line = y + i;
+    const struct texture *bg = line < split ? &search_bg : &list_bg;
+    if (panel && bg->pixels) {
+      int index = line < split ? line : line - split;
+      memcpy(row + off, bg->pixels + index * W + off,
+             (last - off + 1) * sizeof(uint32_t));
+    } else
+      for (int k = off; k <= last; k++)
+        row[k] = color;
+    if (inset == off)
+      continue;
     int a = (int)((1 - (inset - off)) * 255);
-    uint32_t mixed = 0;
-    for (int shift = 0; shift < 32; shift += 8) {
-      unsigned src = (color >> shift) & 255, dst = (row[off] >> shift) & 255;
-      mixed |= ((src * a + dst * (255 - a)) / 255) << shift;
+    for (int side = 0; side < 2; side++) {
+      int k = side ? last : off;
+      uint32_t mixed = 0;
+      for (int shift = 0; shift < 32; shift += 8) {
+        unsigned src = (row[k] >> shift) & 255,
+                 dst = (edges[side] >> shift) & 255;
+        mixed |= ((src * a + dst * (255 - a)) / 255) << shift;
+      }
+      row[k] = mixed;
     }
-    row[off] = row[w - off - 1] = mixed;
   }
+}
+
+static void rounded(int x, int y, int w, int h, int radius, uint32_t color) {
+  fill_rounded(x, y, w, h, radius, color, 0);
 }
 
 void begin(int rows) {
@@ -460,14 +550,18 @@ void begin(int rows) {
     dispatch();
   current = frames[0].busy ? &frames[1] : &frames[0];
   int h = px(rows ? 88 + 48 * rows : 68);
+  int split = px(68);
+  prepare_texture(&search_bg, 0, split);
+  prepare_texture(&list_bg, split, h - split);
   int border = 1;
-  // Clear stale rows when a reused buffer shrinks. Fresh shared memory is zeroed.
+  // Clear stale rows when a reused buffer shrinks. Fresh shared memory is
+  // zeroed.
   memset(pixman_image_get_data(current->image), 0,
          W * MAX(h, current->painted_height) * 4);
   current->painted_height = h;
   rounded(0, 0, W, h, px(19), colors.border);
-  rounded(border, border, W - 2 * border, h - 2 * border, px(19) - border,
-          colors.background);
+  fill_rounded(border, border, W - 2 * border, h - 2 * border, px(19) - border,
+               colors.background, 1);
   if (rows)
     rounded(1, px(68), W - 2, 1, 0, colors.divider);
 }

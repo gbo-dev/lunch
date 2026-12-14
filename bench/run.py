@@ -225,14 +225,14 @@ def smoke():
     assert history.read_bytes() == previous
 
     # No real power commands or user configuration in the test session.
-    (root / "lunch").mkdir()
+    (root / "lunch").mkdir(exist_ok=True)
     config_path = root / "lunch/config.yaml"
     power = {"lock": ["swaylock"], "reboot": ["reboot"], "shutdown": ["poweroff"],
              "logout": ["niri", "msg", "action", "quit"]}
     for family in (".System", "Lunch Missing Font 4729", "DejaVu Sans"):
         config_path.write_text(f"font: {family}\n")
         check(["--dmenu"], enter, b"First\n", data=b"First\n")
-    original = 'compact: true\ntheme:\n  background: "#eeeeee"\npower:\n' + "".join(
+    original = 'compact: true\nbackground: {list: {style: Violet}}\ntheme:\n  background: "#eeeeee"\npower:\n' + "".join(
         f"  {key}: {json.dumps(args)}\n" for key, args in power.items())
     (root / "lunch/themes.yaml").write_text('- name: Ocean\n  background: "#123456"\n')
     config_path.write_text(original)

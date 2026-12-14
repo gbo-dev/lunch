@@ -2,11 +2,13 @@ package main
 
 import (
 	"bytes"
+	_ "embed"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -89,18 +91,65 @@ func (s *themeSetting) UnmarshalYAML(decode func(any) error) error {
 	return decode(&s.theme)
 }
 
+type finish struct {
+	Style       string
+	Glow, Grain float64
+}
+
+type background struct {
+	Search, List finish
+}
+
+func (f finish) validate() error {
+	switch strings.ToLower(f.Style) {
+	case "off", "none", "graphite", "dusk", "violet":
+	default:
+		return errors.New("style must be Off, None, Graphite, Dusk or Violet")
+	}
+	if !(f.Glow >= 0 && f.Glow <= 100 && f.Grain >= 0 && f.Grain <= 100) {
+		return errors.New("glow and grain must be percentages from 0 to 100")
+	}
+	return nil
+}
+
 type powerCommands struct{ Lock, Shutdown, Reboot, Logout []string }
 type config struct {
-	Compact bool
-	Font    string
-	Theme   themeSetting
-	Power   powerCommands
+	Background background
+	Compact    bool
+	Font       string
+	Theme      themeSetting
+	Power      powerCommands
 }
 
 func readConfig() config {
-	var cfg config
+	cfg := config{Background: background{
+		Search: finish{Style: "Dusk", Glow: 55, Grain: 1},
+		List:   finish{Style: "Off", Glow: 55, Grain: 1},
+	}}
 	readYAML("config.yaml", &cfg)
+	if err := cfg.Background.Search.validate(); err != nil {
+		fail("config.yaml: background.search: " + err.Error())
+	}
+	if err := cfg.Background.List.validate(); err != nil {
+		fail("config.yaml: background.list: " + err.Error())
+	}
 	return cfg
+}
+
+//go:embed config.yaml
+var configTemplate []byte
+
+// A read-only config directory should still allow Lunch to run with defaults.
+func createConfig(path string) {
+	if os.MkdirAll(filepath.Dir(path), 0700) != nil {
+		return
+	}
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return
+	}
+	defer file.Close()
+	file.Write(configTemplate)
 }
 
 func readYAML(file string, dst any) {
@@ -111,6 +160,9 @@ func readYAML(file string, dst any) {
 	path := filepath.Join(dir, "lunch", file)
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
+		if file == "config.yaml" {
+			createConfig(path)
+		}
 		return
 	}
 	if err != nil {

@@ -1,6 +1,9 @@
 # Configuration
 
-Edit `~/.config/lunch/config.yaml` and reopen Lunch. All settings are optional.
+On first launch, Lunch creates [a commented template](../cmd/lunch/config.yaml)
+at `~/.config/lunch/config.yaml` if the file is missing and the directory is
+writable. Existing files are left untouched. Uncomment the settings you want
+and reopen Lunch. All settings are optional.
 
 ```yaml
 theme: Midnight
@@ -12,10 +15,45 @@ compact: true
 | --- | --- | --- |
 | `theme` | `Default` | A theme name or [inline colors](#inline-colors) |
 | `font` | `Inter` | Any family or `.System` for system sans-serif, also used for missing fonts |
+| [`background`](#background-effects) | Dusk on search, list off | Separate glow and grain controls for each area |
 | `compact` | `false` | `true` opens app search with only the input field |
 
 In compact mode, type to search or press ↓ or Ctrl+N to show all apps.
 Clearing the query hides the list. Enter only activates visible results.
+
+## Background effects
+
+The defaults apply to every menu and stay in place when switching themes.
+
+```yaml
+background:
+  search:
+    style: Dusk
+    glow: 55
+    grain: 1
+  list:
+    style: Off
+    glow: 55
+    grain: 1
+```
+
+| Style | Effect |
+| --- | --- |
+| `Dusk` | Blue glow from the upper left |
+| `Graphite` | Neutral light fading from top to bottom |
+| `Violet` | Purple glow from the lower right |
+| `None` | Grain only |
+| `Off` | Plain theme background, ignoring both controls |
+
+Both controls take percentages from 0 to 100, including fractions.
+`glow` scales the style's subtle gradient. `grain` sets the opacity of a
+fixed noise pattern. Set either to zero to disable it. For a softer list
+under the default search field, set just the list section.
+
+```yaml
+background:
+  list: {style: Graphite, glow: 40, grain: 0.5}
+```
 
 ## Themes
 

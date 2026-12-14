@@ -1,0 +1,51 @@
+# Lunch reads this file on launch. Uncomment settings to override defaults.
+# For nested settings, uncomment the parent lines too.
+
+# Choose Default, Midnight, Pine, Deep Blue, Violet or a name from themes.yaml.
+# Change Theme remembers your selection until the configured name changes.
+# theme: Default
+
+# Alternatively, use an inline theme. Quote "#RRGGBB" colors.
+# These are examples. Omitted colors are derived automatically.
+# theme:
+#   background: "#102333"
+#   foreground: "#E2ECF4"
+#   accent: "#75CFFF"     # Caret
+#   border: "#203342"
+#   divider: "#1B2D3D"
+#   muted: "#96A9B8"      # Hints
+#   highlight: "#233748"  # Active row
+#   selection: "#315979"  # Selected text
+
+# Any installed font family, or .System for system sans-serif.
+# font: Inter
+
+# false shows results immediately. true starts with the search bar alone.
+# compact: false
+
+# Search and list accept the same styles.
+#   Dusk      Blue glow from the upper left
+#   Graphite  Neutral light fading from top to bottom
+#   Violet    Purple glow from the lower right
+#   None      Grain only
+#   Off       Plain theme background, ignoring glow and grain
+# Glow and grain take percentages from 0 to 100. Fractions are allowed.
+# Set either to 0 to disable it.
+# background:
+#   search:
+#     style: Dusk
+#     glow: 55
+#     grain: 1
+#   list:
+#     style: Off
+#     glow: 55
+#     grain: 1
+
+# Power menu commands are lists of arguments without shell expansion.
+# Use [] to hide an action. Missing executables are hidden automatically.
+# Lock runs immediately. Other actions require confirmation.
+# power:
+#   lock: []     # Example [swaylock]
+#   shutdown: [systemctl, poweroff]
+#   reboot: [systemctl, reboot]
+#   logout: []   # Example [niri, msg, action, quit]
