@@ -66,7 +66,7 @@ func TestBackgroundSettings(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", dir)
 	defaults := readConfig().Background
-	if defaults.Search != (finish{"Dusk", 55, 1}) || defaults.List != (finish{"Off", 55, 1}) {
+	if defaults.Search != (finish{"Graphite", 45, 1}) || defaults.List != (finish{"None", 55, 1}) {
 		t.Fatalf("unexpected defaults: %+v", defaults)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "lunch", "config.yaml"), []byte(`background:
@@ -76,7 +76,7 @@ func TestBackgroundSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := readConfig().Background
-	if got.Search != (finish{"Dusk", 0, 0}) || got.List != (finish{"Violet", 55, .5}) {
+	if got.Search != (finish{"Graphite", 0, 0}) || got.List != (finish{"Violet", 55, .5}) {
 		t.Fatalf("unexpected overrides: %+v", got)
 	}
 }

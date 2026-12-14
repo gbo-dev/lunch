@@ -123,8 +123,8 @@ type config struct {
 
 func readConfig() config {
 	cfg := config{Background: background{
-		Search: finish{Style: "Dusk", Glow: 55, Grain: 1},
-		List:   finish{Style: "Off", Glow: 55, Grain: 1},
+		Search: finish{Style: "Graphite", Glow: 45, Grain: 1},
+		List:   finish{Style: "None", Glow: 55, Grain: 1},
 	}}
 	readYAML("config.yaml", &cfg)
 	if err := cfg.Background.Search.validate(); err != nil {

@@ -33,11 +33,11 @@
 # Set either to 0 to disable it.
 # background:
 #   search:
-#     style: Dusk
-#     glow: 55
+#     style: Graphite
+#     glow: 45
 #     grain: 1
 #   list:
-#     style: Off
+#     style: None
 #     glow: 55
 #     grain: 1
 

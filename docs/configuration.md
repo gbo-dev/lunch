@@ -15,7 +15,7 @@ compact: true
 | --- | --- | --- |
 | `theme` | `Default` | A theme name or [inline colors](#inline-colors) |
 | `font` | `Inter` | Any family or `.System` for system sans-serif, also used for missing fonts |
-| [`background`](#background-effects) | Dusk on search, list off | Separate glow and grain controls for each area |
+| [`background`](#background-effects) | Graphite on search, grain only on list | Separate glow and grain controls for each area |
 | `compact` | `false` | `true` opens app search with only the input field |
 
 In compact mode, type to search or press ↓ or Ctrl+N to show all apps.
@@ -28,11 +28,11 @@ The defaults apply to every menu and stay in place when switching themes.
 ```yaml
 background:
   search:
-    style: Dusk
-    glow: 55
+    style: Graphite
+    glow: 45
     grain: 1
   list:
-    style: Off
+    style: None
     glow: 55
     grain: 1
 ```
@@ -47,8 +47,8 @@ background:
 
 Both controls take percentages from 0 to 100, including fractions.
 `glow` scales the style's subtle gradient. `grain` sets the opacity of a
-fixed noise pattern. Set either to zero to disable it. For a softer list
-under the default search field, set just the list section.
+fixed noise pattern. Set either to zero to disable it. To add a subtle glow to the list
+while keeping the search defaults, set just the list section.
 
 ```yaml
 background:
