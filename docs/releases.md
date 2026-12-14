@@ -9,7 +9,9 @@ just release 0.2.0
 ```
 
 [GitHub Actions](../.github/workflows/package.yml) tests and packages Linux
-amd64 and arm64 on Ubuntu 26.04. Once both archives pass verification, it
+amd64 on `ubuntu-latest` and arm64 on `ubuntu-26.04-arm`. Each archive uses
+a native runner because the packaging script targets the host architecture.
+Once both archives pass verification, it
 tags the tested commit and publishes both archives, their SHA-256 files
 and generated release notes.
 
