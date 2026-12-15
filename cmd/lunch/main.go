@@ -26,11 +26,14 @@ func pick(items []item, prompt string, confirm bool) int {
 }
 
 func (p *picker) choose(prompt string, confirm bool, preview func(int)) int {
-	for {
-		if preview != nil && len(p.hits) > 0 {
-			preview(p.hits[p.pos])
+	for changed := true; ; {
+		if changed {
+			if preview != nil && len(p.hits) > 0 {
+				preview(p.hits[p.pos])
+			}
+			draw(p, prompt)
 		}
-		draw(p, prompt)
+		changed = false
 		switch k := nextKey(); k {
 		case escape:
 			return -1
@@ -40,23 +43,33 @@ func (p *picker) choose(prompt string, confirm bool, preview func(int)) int {
 			}
 		default:
 			if !confirm || k == up || k == down {
-				p.edit(k)
+				changed = p.edit(k)
 			}
 		}
 	}
 }
 
 func dmenu(cfg config) {
-	var items []item
+	var labels []string
 	in := bufio.NewScanner(os.Stdin)
 	in.Buffer(nil, 16<<20)
 	for in.Scan() {
-		items = append(items, entry(in.Text()))
+		labels = append(labels, in.Text())
 	}
 	if err := in.Err(); err != nil {
 		fail(err.Error())
 	}
+	// Wait for EOF before connecting, then prepare search keys during setup.
+	ready := make(chan []item, 1)
+	go func() {
+		items := make([]item, len(labels))
+		for i, label := range labels {
+			items[i] = entry(label)
+		}
+		ready <- items
+	}()
 	openMenu(themeOptions(cfg.Theme).current().Colors, cfg)
+	items := <-ready
 	i := pick(items, "Search", false)
 	if _, err := os.Stdout.WriteString(items[i].label + "\n"); err != nil {
 		fail(err.Error())

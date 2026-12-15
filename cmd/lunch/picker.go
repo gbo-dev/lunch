@@ -53,6 +53,9 @@ func (p *picker) collapsed() bool {
 }
 
 func (p *picker) showAll() {
+	if cap(p.hits) < len(p.items) {
+		p.hits = make([]int, 0, len(p.items))
+	}
 	for i := range p.items {
 		p.hits = append(p.hits, i)
 	}
@@ -117,7 +120,8 @@ func (p *picker) wordBoundary(step int) int {
 	return pos
 }
 
-func (p *picker) edit(key int) {
+func (p *picker) edit(key int) bool {
+	cursor, anchor := p.cursor, p.anchor
 	extend := key < -shiftMask
 	if extend {
 		key += shiftMask
@@ -126,7 +130,7 @@ func (p *picker) edit(key int) {
 	switch key {
 	case selectAll:
 		p.anchor, p.cursor = 0, len(p.query)
-		return
+		return cursor != p.cursor || anchor != p.anchor
 	case left, right, wordLeft, wordRight, home, end:
 		switch key {
 		case left:
@@ -151,11 +155,11 @@ func (p *picker) edit(key int) {
 		if !extend {
 			p.anchor = p.cursor
 		}
-		return
+		return cursor != p.cursor || anchor != p.anchor
 	case up, down, pageUp, pageDown:
 		if p.collapsed() && (key == down || key == pageDown) {
 			p.showAll()
-			return
+			return len(p.hits) > 0
 		}
 		delta := 1
 		if key == pageUp || key == pageDown {
@@ -164,8 +168,9 @@ func (p *picker) edit(key int) {
 		if key == up || key == pageUp {
 			delta = -delta
 		}
+		pos := p.pos
 		p.selectRow(p.pos + delta)
-		return
+		return pos != p.pos
 	case clearQuery:
 		lo, hi = 0, len(p.query)
 	case deleteWord:
@@ -186,11 +191,11 @@ func (p *picker) edit(key int) {
 		}
 	default:
 		if key < 32 || !unicode.IsPrint(rune(key)) {
-			return
+			return false
 		}
 	}
 	if lo == hi && key < 0 {
-		return
+		return false
 	}
 	p.query = append(p.query[:lo], p.query[hi:]...)
 	p.cursor = lo
@@ -202,4 +207,5 @@ func (p *picker) edit(key int) {
 	}
 	p.anchor = p.cursor
 	p.filter()
+	return true
 }

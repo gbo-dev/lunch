@@ -22,9 +22,10 @@ void draw_text(int row, const uint32_t *text, int len, int cursor, int anchor,
                int selected, int muted, const char *icon);
 void present(void);
 typedef struct application {
-  const char *name, *path, *id;
+  char *name, *path, *id;
   char *keywords, *icon;
   struct application *next;
 } application;
 application *applications(void);
+application *next_application(application *app);
 void launch_application(const char *path);

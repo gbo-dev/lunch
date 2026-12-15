@@ -48,7 +48,7 @@ type desktop struct {
 func applications() []item {
 	scores := usageScores()
 	var items []item
-	for a := C.applications(); a != nil; a = a.next {
+	for a := C.applications(); a != nil; a = C.next_application(a) {
 		it := entry(C.GoString(a.name))
 		it.keywords = strings.ToLower(C.GoString(a.keywords))
 		id := C.GoString(a.id)

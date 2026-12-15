@@ -2,7 +2,17 @@
 #include <gio/gdesktopappinfo.h>
 #include <stdlib.h>
 
-// The list and its strings live for this single invocation.
+// Go copies the metadata. Icon names stay alive for the native icon cache.
+application *next_application(application *app) {
+  application *next = app->next;
+  g_free(app->path);
+  g_free(app->id);
+  g_free(app->name);
+  g_free(app->keywords);
+  g_free(app);
+  return next;
+}
+
 application *applications(void) {
   application *head = NULL;
   GList *apps = g_app_info_get_all();

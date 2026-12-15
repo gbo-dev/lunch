@@ -147,3 +147,19 @@ func TestDeleteNextWord(t *testing.T) {
 		}
 	}
 }
+
+func TestRedrawOnlyOnChange(t *testing.T) {
+	p := picker{compact: true, items: []item{entry("Alpha")}}
+	for _, step := range []struct {
+		key     int
+		changed bool
+	}{
+		{up, false}, {down, true}, {down, false}, {backspace, false},
+		{'a', true}, {right, false}, {selectAll, true}, {selectAll, false},
+		{'b', true}, {backspace, true}, {clearQuery, false},
+	} {
+		if p.edit(step.key) != step.changed {
+			t.Fatalf("key %d: expected changed=%t", step.key, step.changed)
+		}
+	}
+}

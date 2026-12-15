@@ -446,6 +446,9 @@ void close_menu(void) {
 // Cache only textured areas. The search field survives list height changes.
 static void prepare_texture(struct texture *bg, int top, int height) {
   finish f = bg->effect;
+  // Grain alone is independent of panel height. Repeat a small strip.
+  if (height && !f.glow)
+    height = 64;
   if (!height || height == bg->height || (!f.glow && !f.grain))
     return;
   bg->pixels = g_realloc_n(bg->pixels, W * height, sizeof(uint32_t));
@@ -501,12 +504,18 @@ static void prepare_texture(struct texture *bg, int top, int height) {
 }
 
 // Fill the middle spans directly. Only the corner pixels need coverage.
+enum fill { SOLID, BORDER, BACKGROUND };
 static void fill_rounded(int x, int y, int w, int h, int radius, uint32_t color,
-                         int panel) {
+                         enum fill fill) {
   uint32_t *pixels = pixman_image_get_data(current->image);
   int split = px(68);
   for (int i = 0; i < h; i++) {
     int edge = i < h - i - 1 ? i : h - i - 1;
+    // The panel fill covers the interior of the straight border spans.
+    if (fill == BORDER && edge >= radius) {
+      pixels[i * W] = pixels[i * W + W - 1] = color;
+      continue;
+    }
     double inset = 0;
     if (edge < radius) {
       double dy = radius - edge - .5;
@@ -518,9 +527,9 @@ static void fill_rounded(int x, int y, int w, int h, int radius, uint32_t color,
     uint32_t edges[] = {row[off], row[last]};
     int line = y + i;
     const struct texture *bg = line < split ? &search_bg : &list_bg;
-    if (panel && bg->pixels) {
+    if (fill == BACKGROUND && bg->pixels) {
       int index = line < split ? line : line - split;
-      memcpy(row + off, bg->pixels + index * W + off,
+      memcpy(row + off, bg->pixels + (index % bg->height) * W + off,
              (last - off + 1) * sizeof(uint32_t));
     } else
       for (int k = off; k <= last; k++)
@@ -542,7 +551,7 @@ static void fill_rounded(int x, int y, int w, int h, int radius, uint32_t color,
 }
 
 static void rounded(int x, int y, int w, int h, int radius, uint32_t color) {
-  fill_rounded(x, y, w, h, radius, color, 0);
+  fill_rounded(x, y, w, h, radius, color, SOLID);
 }
 
 void begin(int rows) {
@@ -554,14 +563,16 @@ void begin(int rows) {
   prepare_texture(&search_bg, 0, split);
   prepare_texture(&list_bg, split, h - split);
   int border = 1;
-  // Clear stale rows when a reused buffer shrinks. Fresh shared memory is
-  // zeroed.
-  memset(pixman_image_get_data(current->image), 0,
-         W * MAX(h, current->painted_height) * 4);
+  // Only the rounded ends and rows exposed by shrinking need clearing.
+  uint32_t *pixels = pixman_image_get_data(current->image);
+  int radius = px(19);
+  memset(pixels, 0, W * radius * sizeof(*pixels));
+  memset(pixels + W * (h - radius), 0,
+         W * (MAX(h, current->painted_height) - h + radius) * sizeof(*pixels));
   current->painted_height = h;
-  rounded(0, 0, W, h, px(19), colors.border);
-  fill_rounded(border, border, W - 2 * border, h - 2 * border, px(19) - border,
-               colors.background, 1);
+  fill_rounded(0, 0, W, h, radius, colors.border, BORDER);
+  fill_rounded(border, border, W - 2 * border, h - 2 * border, radius - border,
+               colors.background, BACKGROUND);
   if (rows)
     rounded(1, px(68), W - 2, 1, 0, colors.divider);
 }

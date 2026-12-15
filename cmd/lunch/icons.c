@@ -161,12 +161,23 @@ static pixman_image_t *resolve(const char *name, int size) {
   return NULL;
 }
 int draw_icon(pixman_image_t *dst, const char *name, int x, int y, int size) {
-  static GHashTable *cache;
-  if (!cache)
-    cache = g_hash_table_new(g_str_hash, g_str_equal);
-  if (!g_hash_table_contains(cache, name))
-    g_hash_table_insert(cache, (void *)name, resolve(name, size));
-  pixman_image_t *icon = g_hash_table_lookup(cache, name);
+  // Keep the most recent pages of icons even when browsing a large catalog.
+  static struct {
+    const char *name;
+    pixman_image_t *image;
+  } cache[64];
+  static unsigned next;
+  unsigned i = 0;
+  while (i < G_N_ELEMENTS(cache) && cache[i].name && strcmp(cache[i].name, name))
+    i++;
+  if (i == G_N_ELEMENTS(cache) || !cache[i].name) {
+    i = next++ % G_N_ELEMENTS(cache);
+    if (cache[i].image)
+      pixman_image_unref(cache[i].image);
+    cache[i].name = name;
+    cache[i].image = resolve(name, size);
+  }
+  pixman_image_t *icon = cache[i].image;
   if (icon)
     pixman_image_composite32(PIXMAN_OP_OVER, icon, NULL, dst, 0, 0, 0, 0, x, y,
                              size, size);
