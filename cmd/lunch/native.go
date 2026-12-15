@@ -4,6 +4,7 @@ package main
 #cgo pkg-config: wayland-client xkbcommon pixman-1 gio-unix-2.0 libpng
 #cgo LDFLAGS: -lfcft -lresvg -lm
 #include "ui.h"
+#include "icons.h"
 #include <locale.h>
 #include <stdlib.h>
 static void init_locale(void) { setlocale(LC_ALL, ""); }
@@ -122,6 +123,11 @@ func (f finish) native() C.finish {
 }
 
 func openMenu(t theme, cfg config) {
+	if cfg.IconTheme != "" {
+		theme := C.CString(cfg.IconTheme)
+		C.set_icon_theme(theme)
+		C.free(unsafe.Pointer(theme))
+	}
 	name := C.CString(fontPattern(cfg.Font))
 	C.open_menu(name, cfg.Background.Search.native(), cfg.Background.List.native())
 	C.free(unsafe.Pointer(name))

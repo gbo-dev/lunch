@@ -117,6 +117,7 @@ type config struct {
 	Background background
 	Compact    bool
 	Font       string
+	IconTheme  string `yaml:"icon_theme"`
 	Theme      themeSetting
 	Power      powerCommands
 }

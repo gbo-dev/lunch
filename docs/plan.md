@@ -15,6 +15,6 @@
 ## Known limits
 
 - Output sizing and configuration are read on open. Reopen after changes.
-- Icon lookup covers PNG and SVG in common locations. Theme inheritance is incomplete.
+- Icon decoding supports PNG and SVG.
 - Editing works by Unicode code point. Full IME support, bidirectional editing
   and mouse selection are omitted.

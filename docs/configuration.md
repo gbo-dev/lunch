@@ -15,11 +15,20 @@ compact: true
 | --- | --- | --- |
 | `theme` | `Default` | A theme name or [inline colors](#inline-colors) |
 | `font` | `Inter` | Any family or `.System` for system sans-serif, also used for missing fonts |
+| `icon_theme` | `""` | Installed icon theme directory name, such as `Adwaita` or `breeze` |
 | [`background`](#background-effects) | Graphite on search, grain only on list | Separate glow and grain controls for each area |
 | `compact` | `false` | `true` opens app search with only the input field |
 
 In compact mode, type to search or press ↓ or Ctrl+N to show all apps.
 Clearing the query hides the list. Enter only activates visible results.
+
+## Application icons
+
+Set `icon_theme` to search that theme, its inherited themes and then `hicolor`.
+Lunch reads `index.theme` from `~/.icons` and the XDG data directories and
+prefers sizes close to the rendered icon. Missing icons fall back to the
+default lookup. Leave the name empty for the built-in search of common
+locations without loading theme indexes. Absolute icon paths take priority.
 
 ## Background effects
 

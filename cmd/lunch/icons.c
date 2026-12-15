@@ -89,8 +89,101 @@ static void add_icon_dir(GPtrArray *paths, char *path) {
     g_free(path);
 }
 
+static char *icon_theme;
+
+void set_icon_theme(const char *name) { icon_theme = g_strdup(name); }
+
+struct icon_dir {
+  char *path;
+  int distance;
+};
+
+static int compare_distance(const void *a, const void *b) {
+  const struct icon_dir *left = a, *right = b;
+  return left->distance - right->distance;
+}
+
+static int distance_to_size(GKeyFile *index, const char *dir, int size) {
+  int nominal = g_key_file_get_integer(index, dir, "Size", NULL);
+  int scale = g_key_file_get_integer(index, dir, "Scale", NULL);
+  gint64 min = nominal, max = nominal;
+  g_autofree char *type = g_key_file_get_string(index, dir, "Type", NULL);
+  if (!g_strcmp0(type, "Scalable")) {
+    if (g_key_file_has_key(index, dir, "MinSize", NULL))
+      min = g_key_file_get_integer(index, dir, "MinSize", NULL);
+    if (g_key_file_has_key(index, dir, "MaxSize", NULL))
+      max = g_key_file_get_integer(index, dir, "MaxSize", NULL);
+  } else if (g_strcmp0(type, "Fixed")) {
+    int delta = g_key_file_has_key(index, dir, "Threshold", NULL)
+                    ? g_key_file_get_integer(index, dir, "Threshold", NULL)
+                    : 2;
+    min -= delta;
+    max += delta;
+  }
+  scale = MAX(1, scale);
+  return CLAMP(MAX(min * scale - size, size - max * scale), 0, G_MAXINT);
+}
+
+// A theme can be split across roots. The first index describes all of them.
+static void add_theme(GPtrArray *paths, GPtrArray *roots, GHashTable *seen,
+                      const char *name, int size) {
+  if (!*name || strchr(name, '/') || !strcmp(name, "..") ||
+      !strcmp(name, ".") || !g_hash_table_add(seen, g_strdup(name)))
+    return;
+  g_autoptr(GKeyFile) index = g_key_file_new();
+  g_key_file_set_list_separator(index, ',');
+  for (unsigned i = 0; i < roots->len; i++) {
+    g_autofree char *file =
+        g_build_filename(roots->pdata[i], name, "index.theme", NULL);
+    if (g_key_file_load_from_file(index, file, G_KEY_FILE_NONE, NULL))
+      break;
+  }
+  g_autoptr(GArray) dirs = g_array_new(FALSE, FALSE, sizeof(struct icon_dir));
+  const char *keys[] = {"Directories", "ScaledDirectories"};
+  for (unsigned k = 0; k < G_N_ELEMENTS(keys); k++) {
+    g_auto(GStrv) names =
+        g_key_file_get_string_list(index, "Icon Theme", keys[k], NULL, NULL);
+    for (int i = 0; names && names[i]; i++) {
+      char *dir = g_strstrip(names[i]);
+      if (!*dir || *dir == '/' || strstr(dir, ".."))
+        continue;
+      struct icon_dir entry = {g_strdup(dir),
+                               distance_to_size(index, dir, size)};
+      g_array_append_val(dirs, entry);
+    }
+  }
+  g_array_sort(dirs, compare_distance);
+  for (unsigned i = 0; i < dirs->len; i++) {
+    char *dir = g_array_index(dirs, struct icon_dir, i).path;
+    for (unsigned j = 0; j < roots->len; j++)
+      add_icon_dir(paths, g_build_filename(roots->pdata[j], name, dir, NULL));
+    g_free(dir);
+  }
+  g_auto(GStrv) parents =
+      g_key_file_get_string_list(index, "Icon Theme", "Inherits", NULL, NULL);
+  for (int i = 0; parents && parents[i]; i++) {
+    char *parent = g_strstrip(parents[i]);
+    if (strcmp(parent, "hicolor"))
+      add_theme(paths, roots, seen, parent, size);
+  }
+}
+
+static void theme_dirs(GPtrArray *paths, int size) {
+  g_autoptr(GPtrArray) roots = g_ptr_array_new_with_free_func(g_free);
+  add_icon_dir(roots, g_build_filename(g_get_home_dir(), ".icons", NULL));
+  add_icon_dir(roots, g_build_filename(g_get_user_data_dir(), "icons", NULL));
+  for (const char *const *dir = g_get_system_data_dirs(); *dir; dir++)
+    add_icon_dir(roots, g_build_filename(*dir, "icons", NULL));
+  g_autoptr(GHashTable) seen =
+      g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+  add_theme(paths, roots, seen, icon_theme, size);
+  add_theme(paths, roots, seen, "hicolor", size);
+}
+
 static GPtrArray *icon_dirs(int size) {
   GPtrArray *paths = g_ptr_array_new();
+  if (icon_theme)
+    theme_dirs(paths, size);
   const char *dirs[] = {
       "icons",
       "pixmaps",
@@ -168,7 +261,8 @@ int draw_icon(pixman_image_t *dst, const char *name, int x, int y, int size) {
   } cache[64];
   static unsigned next;
   unsigned i = 0;
-  while (i < G_N_ELEMENTS(cache) && cache[i].name && strcmp(cache[i].name, name))
+  while (i < G_N_ELEMENTS(cache) && cache[i].name &&
+         strcmp(cache[i].name, name))
     i++;
   if (i == G_N_ELEMENTS(cache) || !cache[i].name) {
     i = next++ % G_N_ELEMENTS(cache);
