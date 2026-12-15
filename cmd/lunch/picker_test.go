@@ -163,3 +163,14 @@ func TestRedrawOnlyOnChange(t *testing.T) {
 		}
 	}
 }
+
+func TestPaste(t *testing.T) {
+	p := picker{query: []rune("Br"), cursor: 1, anchor: 1, items: []item{entry("Blåbär")}}
+	if !p.paste("låbä\r\nignore") || string(p.query) != "Blåbär" || p.cursor != 5 || len(p.hits) != 1 {
+		t.Fatal("paste should insert one line at the caret and refilter")
+	}
+	p.edit(selectAll)
+	if p.paste("") || !p.paste("🍇") || string(p.query) != "🍇" || p.cursor != 1 || p.anchor != 1 || len(p.hits) != 0 {
+		t.Fatal("paste should replace the selection without accepting stale results")
+	}
+}

@@ -16,5 +16,5 @@
 
 - Output sizing and configuration are read on open. Reopen after changes.
 - Icon lookup covers PNG and SVG in common locations. Theme inheritance is incomplete.
-- Editing works by Unicode code point. Full IME support, bidirectional editing,
-  clipboard paste and mouse selection are omitted.
+- Editing works by Unicode code point. Full IME support, bidirectional editing
+  and mouse selection are omitted.

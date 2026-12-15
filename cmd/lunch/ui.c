@@ -31,6 +31,7 @@ static struct wl_shm *shm;
 static struct wl_surface *surface;
 static struct zwlr_layer_shell_v1 *shell;
 static struct wl_seat *seat;
+static struct wl_data_device_manager *clipboard;
 static struct xkb_state *state;
 static struct fcft_font *label_font, *query_font;
 static pixman_image_t *ink, *secondary;
@@ -59,6 +60,7 @@ static void global(void *d, struct wl_registry *r, uint32_t id,
   var = wl_registry_bind(r, id, &type##_interface, 1)
   BIND(compositor, wl_compositor);
   BIND(shm, wl_shm);
+  BIND(clipboard, wl_data_device_manager);
   BIND(viewporter, wp_viewporter);
   BIND(fractional, wp_fractional_scale_manager_v1);
   if (!strcmp(name, zwlr_layer_shell_v1_interface.name))
@@ -158,6 +160,9 @@ static void key(void *d, struct wl_keyboard *k, uint32_t serial, uint32_t time,
   default:
     if (ctrl) {
       switch (xkb_keysym_to_lower(sym)) {
+      case XKB_KEY_v:
+        value = -XKB_KEY_XF86Paste;
+        break;
       case XKB_KEY_a:
         value = -XKB_KEY_Select;
         break;
@@ -188,7 +193,8 @@ static void key(void *d, struct wl_keyboard *k, uint32_t serial, uint32_t time,
       xkb_state_mod_name_is_active(state, XKB_MOD_NAME_SHIFT,
                                    XKB_STATE_MODS_EFFECTIVE) > 0)
     value -= SHIFT_MASK;
-  if (interval_ms && sym != XKB_KEY_Return && sym != XKB_KEY_Escape &&
+  if (interval_ms && value != -XKB_KEY_XF86Paste &&
+      sym != XKB_KEY_Return && sym != XKB_KEY_Escape &&
       xkb_keymap_key_repeats(xkb_state_get_keymap(state), code + 8)) {
     repeat_code = code;
     repeat_key = value;
@@ -284,6 +290,8 @@ void open_menu(const char *family, finish search, finish list) {
       !shell)
     die("requires a Wayland compositor with layer-shell and a seat");
   wl_seat_add_listener(seat, &seats, NULL);
+  if (clipboard)
+    watch_clipboard(clipboard, seat);
   surface = wl_compositor_create_surface(compositor);
   struct zwlr_layer_surface_v1 *l = zwlr_layer_shell_v1_get_layer_surface(
       shell, surface, NULL, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, "lunch");
@@ -399,6 +407,10 @@ static void receive_toggle(void) {
   if (c && c->cmsg_level == SOL_SOCKET && c->cmsg_type == SCM_CREDENTIALS &&
       ((struct ucred *)CMSG_DATA(c))->uid == getuid())
     exit(1);
+}
+
+int paste_clipboard(int fd) {
+  return receive_clipboard(fd) && wl_display_flush(display) >= 0;
 }
 
 int next_key(void) {

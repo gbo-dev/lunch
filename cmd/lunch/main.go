@@ -37,6 +37,10 @@ func (p *picker) choose(prompt string, confirm bool, preview func(int)) int {
 		switch k := nextKey(); k {
 		case escape:
 			return -1
+		case paste:
+			if !confirm {
+				changed = p.paste(clipboardText())
+			}
 		case accept:
 			if len(p.hits) > 0 {
 				return p.hits[p.pos]

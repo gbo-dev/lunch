@@ -28,6 +28,7 @@ The second invocation exits 0 and the dismissed menu exits 1.
 | Page Up / Down | Move by a page |
 | ← / →, Home / End | Move the cursor. Ctrl+← / → jumps by word |
 | Shift with cursor movement, Ctrl+A | Extend the selection or select all |
+| Ctrl+V | Paste the first line of clipboard text, replacing the selection (up to 16 KiB) |
 | Backspace / Delete, Ctrl+U | Delete the selection or one character, or clear the query |
 | Ctrl+W / Ctrl+Backspace, Ctrl+Delete | Delete a word backward or forward |
 

@@ -17,6 +17,11 @@ void open_menu(const char *family, finish search, finish list);
 void apply_palette(palette theme);
 void close_menu(void);
 int next_key(void);
+struct wl_data_device_manager;
+struct wl_seat;
+void watch_clipboard(struct wl_data_device_manager *manager, struct wl_seat *seat);
+int receive_clipboard(int fd);
+int paste_clipboard(int fd);
 void begin(int rows);
 void draw_text(int row, const uint32_t *text, int len, int cursor, int anchor,
                int selected, int muted, const char *icon);

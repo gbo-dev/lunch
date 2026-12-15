@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -197,14 +198,26 @@ func (p *picker) edit(key int) bool {
 	if lo == hi && key < 0 {
 		return false
 	}
-	p.query = append(p.query[:lo], p.query[hi:]...)
-	p.cursor = lo
 	if key >= 0 {
-		p.query = append(p.query, 0)
-		copy(p.query[lo+1:], p.query[lo:])
-		p.query[lo] = rune(key)
-		p.cursor++
+		return p.replace(lo, hi, []rune{rune(key)})
 	}
+	return p.replace(lo, hi, nil)
+}
+
+func (p *picker) paste(text string) bool {
+	line, _, _ := strings.Cut(text, "\n")
+	runes := []rune(line)
+	runes = slices.DeleteFunc(runes, func(r rune) bool { return !unicode.IsPrint(r) })
+	if len(runes) == 0 {
+		return false
+	}
+	lo, hi := p.selection()
+	return p.replace(lo, hi, runes)
+}
+
+func (p *picker) replace(lo, hi int, text []rune) bool {
+	p.query = slices.Replace(p.query, lo, hi, text...)
+	p.cursor = lo + len(text)
 	p.anchor = p.cursor
 	p.filter()
 	return true

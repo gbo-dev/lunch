@@ -186,6 +186,11 @@ def smoke():
           b"First\n", data=b"First\nSecond\n")
     check(["--dmenu"], [*down, *enter], "Blåbär 🍇\n".encode(),
           data="Orange\nBlåbär 🍇".encode())
+    if shutil.which("wl-copy"):
+        sp.run(["wl-copy", "--paste-once", "--type", "text/plain;charset=utf-8"], env=session,
+               input="Blå\nignored".encode(), check=True, timeout=3)
+        check(["--dmenu"], ["x", "-M", "ctrl", "av", "-m", "ctrl", *enter],
+              "Blåbär\n".encode(), data="Orange\nBlåbär\n".encode())
     next_row = ["-M", "ctrl", "n", "-m", "ctrl"]
     prev_row = ["-M", "ctrl", "p", "-m", "ctrl"]
     check(["--dmenu"], [*next_row, *next_row, *prev_row, *enter],

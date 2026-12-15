@@ -11,8 +11,11 @@ static void init_locale(void) { setlocale(LC_ALL, ""); }
 */
 import "C"
 import (
+	"io"
+	"os"
 	"slices"
 	"strings"
+	"time"
 	"unsafe"
 )
 
@@ -32,6 +35,7 @@ const (
 	deleteKey      = -C.XKB_KEY_Delete
 	home           = -C.XKB_KEY_Home
 	end            = -C.XKB_KEY_End
+	paste          = -C.XKB_KEY_XF86Paste
 	selectAll      = -C.XKB_KEY_Select
 	shiftMask      = C.SHIFT_MASK
 	clearQuery     = -C.XKB_KEY_Clear
@@ -171,4 +175,24 @@ func draw(p *picker, prompt string) {
 		text(row+1, []rune(label), -1, -1, sel, 0, icon)
 	}
 	C.present()
+}
+
+// Bound both the time and space a clipboard owner can take from the picker.
+func clipboardText() string {
+	r, w, err := os.Pipe()
+	if err != nil {
+		return ""
+	}
+	defer r.Close()
+	ok := C.paste_clipboard(C.int(w.Fd()))
+	w.Close()
+	if ok == 0 || r.SetReadDeadline(time.Now().Add(250*time.Millisecond)) != nil {
+		return ""
+	}
+	const limit = 16 << 10
+	data, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if err != nil || len(data) > limit {
+		return ""
+	}
+	return string(data)
 }
