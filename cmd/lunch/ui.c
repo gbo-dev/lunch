@@ -24,6 +24,10 @@ static struct wp_viewporter *viewporter;
 static struct wp_fractional_scale_manager_v1 *fractional;
 static double density = 1, unit;
 static int W, H;
+static layout panel;
+static int panel_height(int rows) {
+  return 68 + (rows ? 2 * panel.padding + 48 * rows : 0);
+}
 static int px(double n) { return (int)lround(n * unit); }
 static struct wl_display *display;
 static struct wl_compositor *compositor;
@@ -272,7 +276,8 @@ void apply_palette(palette theme) {
   secondary = solid(colors.muted);
 }
 
-void open_menu(const char *family, finish search, finish list) {
+void open_menu(const char *family, finish search, finish list, layout dimensions) {
+  panel = dimensions;
   search_bg.effect = search;
   list_bg.effect = list;
   static const struct wl_registry_listener reg = {global, removed};
@@ -319,11 +324,12 @@ void open_menu(const char *family, finish search, finish list) {
     dispatch();
   double shorter = fmin(available_w, available_h);
   double scale = fmin(1.5, fmax(1, 1 + (shorter - 1080) / 2160));
-  scale =
-      fmin(scale, fmin((available_w - 24) / 680., (available_h - 24) / 472.));
+  int full_height = panel_height(panel.rows);
+  scale = fmin(scale, fmin((available_w - 24) / (double)panel.width,
+                           (available_h - 24) / (double)full_height));
   if (scale < .4)
     die("output too small");
-  int width = lround(680 * scale), height = lround(472 * scale);
+  int width = lround(panel.width * scale), height = lround(full_height * scale);
   zwlr_layer_surface_v1_set_anchor(l, 0);
   zwlr_layer_surface_v1_set_size(l, width, height);
   if (density != 1) {
@@ -331,8 +337,8 @@ void open_menu(const char *family, finish search, finish list) {
     wp_viewport_set_destination(v, width, height);
   }
   unit = scale * density;
-  W = px(680);
-  H = px(472);
+  W = px(panel.width);
+  H = px(full_height);
   const int SIZE = W * H * 4;
   int fd = memfd_create("picker", MFD_CLOEXEC);
   if (fd < 0 || ftruncate(fd, SIZE * 2))
@@ -524,7 +530,7 @@ static void fill_rounded(int x, int y, int w, int h, int radius, uint32_t color,
   for (int i = 0; i < h; i++) {
     int edge = i < h - i - 1 ? i : h - i - 1;
     // The panel fill covers the interior of the straight border spans.
-    if (fill == BORDER && edge >= radius) {
+    if (fill == BORDER && edge >= MAX(1, radius)) {
       pixels[i * W] = pixels[i * W + W - 1] = color;
       continue;
     }
@@ -570,29 +576,31 @@ void begin(int rows) {
   while (frames[0].busy && frames[1].busy)
     dispatch();
   current = frames[0].busy ? &frames[1] : &frames[0];
-  int h = px(rows ? 88 + 48 * rows : 68);
+  int h = px(panel_height(rows));
   int split = px(68);
   prepare_texture(&search_bg, 0, split);
   prepare_texture(&list_bg, split, h - split);
   int border = 1;
   // Only the rounded ends and rows exposed by shrinking need clearing.
   uint32_t *pixels = pixman_image_get_data(current->image);
-  int radius = px(19);
+  int radius = px(panel.radius);
   memset(pixels, 0, W * radius * sizeof(*pixels));
   memset(pixels + W * (h - radius), 0,
          W * (MAX(h, current->painted_height) - h + radius) * sizeof(*pixels));
   current->painted_height = h;
   fill_rounded(0, 0, W, h, radius, colors.border, BORDER);
-  fill_rounded(border, border, W - 2 * border, h - 2 * border, radius - border,
-               colors.background, BACKGROUND);
+  fill_rounded(border, border, W - 2 * border, h - 2 * border,
+               MAX(0, radius - border), colors.background, BACKGROUND);
   if (rows)
     rounded(1, px(68), W - 2, 1, 0, colors.divider);
 }
 
 static void highlight(int y) {
-  rounded(px(10), y + px(1), W - 2 * px(10), px(46), px(10), colors.highlight);
+  int inset = px(panel.padding);
+  rounded(inset, y + px(1), W - 2 * inset, px(46), px(MIN(panel.radius, 10)),
+          colors.highlight);
   // A compact return key on the active row.
-  int x = W - px(56);
+  int x = W - px(panel.padding + 46);
   rounded(x, y + px(13), px(32), px(22), px(6), colors.keycap);
   uint32_t line = colors.symbol;
   int stroke = px(1.5);
@@ -613,9 +621,9 @@ static int advance_to(const struct fcft_text_run *run, int cursor) {
 
 void draw_text(int row, const uint32_t *text, int len, int cursor, int anchor,
                int selected, int muted, const char *icon) {
-  int y = row ? px(78 + (row - 1) * 48) : 0;
+  int y = row ? px(68 + panel.padding + (row - 1) * 48) : 0;
   int center = row ? y + px(24) : px(34);
-  int x = px(26);
+  int x = px(panel.padding + 16);
   if (selected)
     highlight(y);
   if (icon) {
@@ -635,7 +643,7 @@ void draw_text(int row, const uint32_t *text, int len, int cursor, int anchor,
         fcft_rasterize_text_run_utf32(font, len, text, FCFT_SUBPIXEL_NONE);
     if (!run)
       die("fcft text shaping unavailable");
-    int right = W - px(selected ? 70 : 24);
+    int right = W - px(panel.padding + (selected ? 60 : 14));
     int left = x;
     if (!row) {
       int offset = advance_to(run, cursor);

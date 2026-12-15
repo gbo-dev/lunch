@@ -112,3 +112,22 @@ func TestConfigTemplate(t *testing.T) {
 		t.Fatal("rewrote existing config")
 	}
 }
+
+func TestLayout(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	if got := readConfig().Layout; got != (layout{680, 8, 10, 19}) {
+		t.Fatalf("unexpected defaults: %+v", got)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "lunch", "config.yaml"), []byte("layout: {rows: 1, radius: 0}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := readConfig().Layout; got != (layout{680, 1, 10, 0}) {
+		t.Fatalf("unexpected layout: %+v", got)
+	}
+	for _, bad := range []layout{{0, 8, 10, 19}, {680, 0, 10, 19}, {680, 8, -1, 19}, {680, 8, 10, 100}} {
+		if bad.validate() == nil {
+			t.Fatalf("accepted invalid layout: %+v", bad)
+		}
+	}
+}

@@ -67,9 +67,9 @@ func themeOptions(setting themeSetting) themeList {
 	return themeList{options, active, setting.name}
 }
 
-func (l themeList) changeTheme() bool {
+func (l themeList) changeTheme(rows int) bool {
 	options := l.options
-	var p picker
+	p := picker{rows: rows}
 	for _, t := range options {
 		p.items = append(p.items, entry(t.Name))
 	}

@@ -240,6 +240,9 @@ def smoke():
     original = 'compact: true\nbackground: {list: {style: Violet}}\ntheme:\n  background: "#eeeeee"\npower:\n' + "".join(
         f"  {key}: {json.dumps(args)}\n" for key, args in power.items())
     (root / "lunch/themes.yaml").write_text('- name: Ocean\n  background: "#123456"\n')
+    config_path.write_text("layout: {width: 320, rows: 2, padding: 6, radius: 0}\n")
+    check(["--dmenu"], ["-k", "Page_Down", *enter], b"Three\n",
+          data=b"One\nTwo\nThree\nFour\n")
     config_path.write_text(original)
     check([], [*enter, "alpha", *select_all, "-k", "BackSpace", *enter, *cancel],
           status=1, **isolated)

@@ -15,8 +15,8 @@ func fail(msg string) {
 	os.Exit(2)
 }
 
-func pick(items []item, prompt string, confirm bool) int {
-	p := picker{items: items}
+func pick(items []item, rows int, prompt string, confirm bool) int {
+	p := picker{items: items, rows: rows}
 	p.filter()
 	id := p.choose(prompt, confirm, nil)
 	if id < 0 {
@@ -74,7 +74,7 @@ func dmenu(cfg config) {
 	}()
 	openMenu(themeOptions(cfg.Theme).current().Colors, cfg)
 	items := <-ready
-	i := pick(items, "Search", false)
+	i := pick(items, cfg.Layout.Rows, "Search", false)
 	if _, err := os.Stdout.WriteString(items[i].label + "\n"); err != nil {
 		fail(err.Error())
 	}
@@ -111,9 +111,9 @@ func power(cfg config) {
 		fail("no power commands available")
 	}
 	openMenu(themeOptions(cfg.Theme).current().Colors, cfg)
-	index := pick(items, "Power", false)
+	index := pick(items, cfg.Layout.Rows, "Power", false)
 	name := items[index].label
-	if name != "Lock" && pick([]item{entry("Cancel"), entry(name)}, name+"?", true) == 0 {
+	if name != "Lock" && pick([]item{entry("Cancel"), entry(name)}, cfg.Layout.Rows, name+"?", true) == 0 {
 		os.Exit(1)
 	}
 	run(available[index]...)
@@ -155,7 +155,7 @@ func main() {
 	go func() { catalog <- applications() }()
 	openMenu(themes.current().Colors, cfg)
 	apps := <-catalog
-	p := picker{items: append(apps, entry("Change Theme")), compact: cfg.Compact}
+	p := picker{items: append(apps, entry("Change Theme")), compact: cfg.Compact, rows: cfg.Layout.Rows}
 	p.filter()
 	for {
 		choice := p.choose("Search applications", false, nil)
@@ -163,7 +163,7 @@ func main() {
 			os.Exit(1)
 		}
 		if choice == len(apps) {
-			if themes.changeTheme() {
+			if themes.changeTheme(cfg.Layout.Rows) {
 				return
 			}
 			continue

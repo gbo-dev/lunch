@@ -16,6 +16,7 @@ compact: true
 | `theme` | `Default` | A theme name or [inline colors](#inline-colors) |
 | `font` | `Inter` | Any family or `.System` for system sans-serif, also used for missing fonts |
 | `icon_theme` | `""` | Installed icon theme directory name, such as `Adwaita` or `breeze` |
+| [`layout`](#layout) | 680 wide, 8 rows | Width, visible rows, padding and corner radius |
 | [`background`](#background-effects) | Graphite on search, grain only on list | Separate glow and grain controls for each area |
 | `compact` | `false` | `true` opens app search with only the input field |
 
@@ -29,6 +30,19 @@ Lunch reads `index.theme` from `~/.icons` and the XDG data directories and
 prefers sizes close to the rendered icon. Missing icons fall back to the
 default lookup. Leave the name empty for the built-in search of common
 locations without loading theme indexes. Absolute icon paths take priority.
+
+## Layout
+
+Dimensions use whole numbers and scale together to fit the display. All
+menus share these defaults. Compact mode hides the list until needed.
+
+```yaml
+layout:
+  width: 680   # 320 to 1600
+  rows: 8      # 1 to 16, also sets the Page Up and Page Down step
+  padding: 10  # 6 to 32, around the list and along the sides of the search field
+  radius: 19   # 0 to 24, use 0 for square corners
+```
 
 ## Background effects
 

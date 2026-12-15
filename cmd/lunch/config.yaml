@@ -27,6 +27,13 @@
 # false shows results immediately. true starts with the search bar alone.
 # compact: false
 
+# Dimensions scale with the display. Use whole numbers.
+# layout:
+#   width: 680   # Panel width, 320 to 1600
+#   rows: 8      # Maximum visible results and page size, 1 to 16
+#   padding: 10  # Space around the list and horizontal inset, 6 to 32
+#   radius: 19   # Corner radius, 0 (square) to 24
+
 # Search and list accept the same styles.
 #   Dusk      Blue glow from the upper left
 #   Graphite  Neutral light fading from top to bottom

@@ -129,7 +129,10 @@ func openMenu(t theme, cfg config) {
 		C.free(unsafe.Pointer(theme))
 	}
 	name := C.CString(fontPattern(cfg.Font))
-	C.open_menu(name, cfg.Background.Search.native(), cfg.Background.List.native())
+	l := cfg.Layout
+	C.open_menu(name, cfg.Background.Search.native(), cfg.Background.List.native(), C.layout{
+		width: C.int(l.Width), rows: C.int(l.Rows), padding: C.int(l.Padding), radius: C.int(l.Radius),
+	})
 	C.free(unsafe.Pointer(name))
 	applyTheme(t)
 }
@@ -149,7 +152,7 @@ func text(row int, runes []rune, cursor, anchor, selected, muted int, icon *C.ch
 	C.draw_text(C.int(row), (*C.uint32_t)(unsafe.Pointer(unsafe.SliceData(runes))), C.int(len(runes)), C.int(cursor), C.int(anchor), C.int(selected), C.int(muted), icon)
 }
 func draw(p *picker, prompt string) {
-	n := min(8, len(p.hits)-p.first)
+	n := min(p.rows, len(p.hits)-p.first)
 	noResults := n == 0 && !p.collapsed()
 	rows := n
 	if noResults {

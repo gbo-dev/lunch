@@ -20,13 +20,13 @@ func TestSearchOrder(t *testing.T) {
 }
 
 func TestEditAfterScrolling(t *testing.T) {
-	p := picker{items: []item{entry("Blåbär")}}
+	p := picker{rows: 3, items: []item{entry("Blåbär")}}
 	for i := 0; i < 15; i++ {
 		p.items = append(p.items, entry("Blueberry"))
 	}
 	p.filter()
 	p.edit(pageDown)
-	if p.hits[p.pos] != 8 {
+	if p.hits[p.pos] != 3 || p.first != 1 {
 		t.Fatal("expected second page")
 	}
 	for _, key := range []int{'Å', 'x'} {
@@ -149,7 +149,7 @@ func TestDeleteNextWord(t *testing.T) {
 }
 
 func TestRedrawOnlyOnChange(t *testing.T) {
-	p := picker{compact: true, items: []item{entry("Alpha")}}
+	p := picker{rows: 8, compact: true, items: []item{entry("Alpha")}}
 	for _, step := range []struct {
 		key     int
 		changed bool

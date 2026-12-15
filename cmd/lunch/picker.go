@@ -41,6 +41,7 @@ func rank(text, query string) int {
 }
 
 type picker struct {
+	rows                       int
 	compact                    bool
 	items                      []item
 	query                      []rune
@@ -91,7 +92,7 @@ func (p *picker) filter() {
 
 func (p *picker) selectRow(row int) {
 	p.pos = max(0, min(len(p.hits)-1, row))
-	p.first = max(p.pos-7, min(p.first, p.pos))
+	p.first = max(p.pos-p.rows+1, min(p.first, p.pos))
 }
 
 func (p *picker) selection() (int, int) {
@@ -164,7 +165,7 @@ func (p *picker) edit(key int) bool {
 		}
 		delta := 1
 		if key == pageUp || key == pageDown {
-			delta = 8
+			delta = p.rows
 		}
 		if key == up || key == pageUp {
 			delta = -delta

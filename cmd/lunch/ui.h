@@ -13,7 +13,10 @@ typedef struct {
   enum { PLAIN, GRAPHITE, DUSK, VIOLET } style;
   float glow, grain;
 } finish;
-void open_menu(const char *family, finish search, finish list);
+typedef struct {
+  int width, rows, padding, radius;
+} layout;
+void open_menu(const char *family, finish search, finish list, layout dimensions);
 void apply_palette(palette theme);
 void close_menu(void);
 int next_key(void);

@@ -112,8 +112,27 @@ func (f finish) validate() error {
 	return nil
 }
 
+type layout struct {
+	Width, Rows, Padding, Radius int
+}
+
+func (l layout) validate() error {
+	switch {
+	case l.Width < 320 || l.Width > 1600:
+		return errors.New("width must be 320 to 1600")
+	case l.Rows < 1 || l.Rows > 16:
+		return errors.New("rows must be 1 to 16")
+	case l.Padding < 6 || l.Padding > 32:
+		return errors.New("padding must be 6 to 32")
+	case l.Radius < 0 || l.Radius > 24:
+		return errors.New("radius must be 0 to 24")
+	}
+	return nil
+}
+
 type powerCommands struct{ Lock, Shutdown, Reboot, Logout []string }
 type config struct {
+	Layout     layout
 	Background background
 	Compact    bool
 	Font       string
@@ -123,11 +142,17 @@ type config struct {
 }
 
 func readConfig() config {
-	cfg := config{Background: background{
-		Search: finish{Style: "Graphite", Glow: 45, Grain: 1},
-		List:   finish{Style: "None", Glow: 55, Grain: 1},
-	}}
+	cfg := config{
+		Layout: layout{Width: 680, Rows: 8, Padding: 10, Radius: 19},
+		Background: background{
+			Search: finish{Style: "Graphite", Glow: 45, Grain: 1},
+			List:   finish{Style: "None", Glow: 55, Grain: 1},
+		},
+	}
 	readYAML("config.yaml", &cfg)
+	if err := cfg.Layout.validate(); err != nil {
+		fail("config.yaml: layout: " + err.Error())
+	}
 	if err := cfg.Background.Search.validate(); err != nil {
 		fail("config.yaml: background.search: " + err.Error())
 	}
