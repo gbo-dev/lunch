@@ -31,9 +31,19 @@ install: build
 run *args: build
     @./bin/lunch "$@"
 
-# Run Go tests
-test: bindings
+# Run Go and native icon tests
+test: bindings test-icons
     go test ./...
+
+[private]
+test-icons:
+    #!/bin/sh
+    set -eu
+    dir=$(mktemp -d)
+    trap 'rm -rf "$dir"' EXIT
+    cc bench/icons.c -o "$dir/test" $(pkg-config --cflags --libs glib-2.0 pixman-1 libpng) -lresvg
+    cd "$dir"
+    HOME="$dir" XDG_CONFIG_HOME="$dir" XDG_DATA_HOME="$dir" XDG_DATA_DIRS="$dir/empty" ./test
 
 # Run the real CLI on a private display with stubbed power commands
 smoke: build

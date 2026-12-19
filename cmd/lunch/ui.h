@@ -24,7 +24,7 @@ struct wl_data_device_manager;
 struct wl_seat;
 void watch_clipboard(struct wl_data_device_manager *manager, struct wl_seat *seat);
 int receive_clipboard(int fd);
-int paste_clipboard(int fd);
+int paste_clipboard(char *data, int capacity);
 void begin(int rows);
 void draw_text(int row, const uint32_t *text, int len, int cursor, int anchor,
                int selected, int muted, const char *icon);
@@ -34,6 +34,6 @@ typedef struct application {
   char *keywords, *icon;
   struct application *next;
 } application;
-application *applications(void);
+application *applications(int icons);
 application *next_application(application *app);
 void launch_application(const char *path);

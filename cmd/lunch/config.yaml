@@ -20,8 +20,11 @@
 # Any installed font family, or .System for system sans-serif.
 # font: Inter
 
+# Set false for text-only application results.
+# icons: true
+
 # Installed icon theme directory name, such as Adwaita or breeze.
-# An empty string uses the default icon lookup.
+# An empty string follows local desktop settings when available.
 # icon_theme: ""
 
 # false shows results immediately. true starts with the search bar alone.

@@ -152,7 +152,7 @@ func main() {
 	themes := themeOptions(cfg.Theme)
 	// Desktop discovery and the initial Wayland handshake are independent.
 	catalog := make(chan []item, 1)
-	go func() { catalog <- applications() }()
+	go func() { catalog <- applications(cfg.Icons) }()
 	openMenu(themes.current().Colors, cfg)
 	apps := <-catalog
 	p := picker{items: append(apps, entry("Change Theme")), compact: cfg.Compact, rows: cfg.Layout.Rows}

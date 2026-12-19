@@ -5,6 +5,7 @@
 #include "layer.h"
 #include "viewport.h"
 #include <errno.h>
+#include <fcntl.h>
 #include <fcft/fcft.h>
 #include <glib.h>
 #include <locale.h>
@@ -415,8 +416,57 @@ static void receive_toggle(void) {
     exit(1);
 }
 
-int paste_clipboard(int fd) {
-  return receive_clipboard(fd) && wl_display_flush(display) >= 0;
+// Keep dispatching focus and dismissal events during a transfer. Queue
+// subsequent keystrokes in order so Enter sees the pasted query.
+static int read_line(int fd, char *data, int capacity) {
+  struct pollfd fds[] = {{fd, POLLIN, 0},
+                         {wl_display_get_fd(display), POLLIN, 0},
+                         {toggle_fd, POLLIN, 0}};
+  gint64 deadline = g_get_monotonic_time() + 50000;
+  int used = 0;
+  while (used < capacity) {
+    if (head != tail && keys[head % 128] == -XKB_KEY_Escape)
+      break;
+    gint64 left = deadline - g_get_monotonic_time();
+    if (left <= 0)
+      break;
+    int ready = poll(fds, 3, (left + 999) / 1000);
+    if (ready < 0 && errno == EINTR)
+      continue;
+    if (ready <= 0)
+      break;
+    if (fds[2].revents)
+      receive_toggle();
+    if (fds[1].revents)
+      dispatch();
+    if (fds[0].revents) {
+      ssize_t n = read(fd, data + used, capacity - used);
+      if (n < 0 && errno == EINTR)
+        continue;
+      if (n < 0)
+        break;
+      if (!n)
+        return used;
+      char *end = memchr(data + used, '\n', n);
+      if (end)
+        return end - data;
+      used += n;
+    }
+  }
+  return 0;
+}
+
+int paste_clipboard(char *data, int capacity) {
+  int pipefd[2];
+  if (pipe2(pipefd, O_CLOEXEC) < 0)
+    return 0;
+  int sent = receive_clipboard(pipefd[1]);
+  close(pipefd[1]);
+  int len = sent && wl_display_flush(display) >= 0
+                ? read_line(pipefd[0], data, capacity)
+                : 0;
+  close(pipefd[0]);
+  return len;
 }
 
 int next_key(void) {

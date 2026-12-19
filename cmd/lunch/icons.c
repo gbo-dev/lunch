@@ -124,12 +124,58 @@ static int distance_to_size(GKeyFile *index, const char *dir, int size) {
   return CLAMP(MAX(min * scale - size, size - max * scale), 0, G_MAXINT);
 }
 
+static char *desktop_theme(void) {
+  const char *desktop = g_getenv("XDG_CURRENT_DESKTOP");
+  const char *files[] = {"gtk-4.0/settings.ini", "gtk-3.0/settings.ini",
+                         "kdeglobals"};
+  int first = desktop && strstr(desktop, "KDE") ? 2 : 0;
+  for (int i = 0; i < 3; i++) {
+    int n = (first + i) % 3;
+    g_autofree char *file =
+        g_build_filename(g_get_user_config_dir(), files[n], NULL);
+    g_autoptr(GKeyFile) settings = g_key_file_new();
+    if (!g_key_file_load_from_file(settings, file, G_KEY_FILE_NONE, NULL))
+      continue;
+    char *value = n == 2
+                      ? g_key_file_get_string(settings, "Icons", "Theme", NULL)
+                      : g_key_file_get_string(settings, "Settings",
+                                              "gtk-icon-theme-name", NULL);
+    if (value && *g_strstrip(value))
+      return value;
+    g_free(value);
+  }
+  return NULL;
+}
+
+// One menu uses one rendered size. Resume the directory search after the
+// last hit, replaying only known existing directories for subsequent icons.
+struct theme_search {
+  GPtrArray *roots, *paths;
+  GHashTable *seen;
+  GQueue pending;
+  char *name;
+  GArray *dirs;
+  unsigned dir, root;
+};
+
+static void start_search(struct theme_search *search, const char *name) {
+  search->paths = g_ptr_array_new();
+  search->seen = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+  search->roots = g_ptr_array_new();
+  add_icon_dir(search->roots,
+               g_build_filename(g_get_home_dir(), ".icons", NULL));
+  add_icon_dir(search->roots,
+               g_build_filename(g_get_user_data_dir(), "icons", NULL));
+  for (const char *const *dir = g_get_system_data_dirs(); *dir; dir++)
+    add_icon_dir(search->roots, g_build_filename(*dir, "icons", NULL));
+  g_queue_push_tail(&search->pending, g_strdup(name));
+  g_queue_push_tail(&search->pending, g_strdup("hicolor"));
+}
+
 // A theme can be split across roots. The first index describes all of them.
-static void add_theme(GPtrArray *paths, GPtrArray *roots, GHashTable *seen,
-                      const char *name, int size) {
-  if (!*name || strchr(name, '/') || !strcmp(name, "..") ||
-      !strcmp(name, ".") || !g_hash_table_add(seen, g_strdup(name)))
-    return;
+static void load_theme(struct theme_search *search, int size) {
+  const char *name = search->name;
+  GPtrArray *roots = search->roots;
   g_autoptr(GKeyFile) index = g_key_file_new();
   g_key_file_set_list_separator(index, ',');
   for (unsigned i = 0; i < roots->len; i++) {
@@ -138,7 +184,7 @@ static void add_theme(GPtrArray *paths, GPtrArray *roots, GHashTable *seen,
     if (g_key_file_load_from_file(index, file, G_KEY_FILE_NONE, NULL))
       break;
   }
-  g_autoptr(GArray) dirs = g_array_new(FALSE, FALSE, sizeof(struct icon_dir));
+  GArray *dirs = g_array_new(FALSE, FALSE, sizeof(struct icon_dir));
   const char *keys[] = {"Directories", "ScaledDirectories"};
   for (unsigned k = 0; k < G_N_ELEMENTS(keys); k++) {
     g_auto(GStrv) names =
@@ -153,37 +199,73 @@ static void add_theme(GPtrArray *paths, GPtrArray *roots, GHashTable *seen,
     }
   }
   g_array_sort(dirs, compare_distance);
-  for (unsigned i = 0; i < dirs->len; i++) {
-    char *dir = g_array_index(dirs, struct icon_dir, i).path;
-    for (unsigned j = 0; j < roots->len; j++)
-      add_icon_dir(paths, g_build_filename(roots->pdata[j], name, dir, NULL));
-    g_free(dir);
-  }
+  search->dirs = dirs;
+  search->dir = search->root = 0;
+  gsize count = 0;
   g_auto(GStrv) parents =
-      g_key_file_get_string_list(index, "Icon Theme", "Inherits", NULL, NULL);
-  for (int i = 0; parents && parents[i]; i++) {
-    char *parent = g_strstrip(parents[i]);
+      g_key_file_get_string_list(index, "Icon Theme", "Inherits", &count, NULL);
+  while (count) {
+    char *parent = g_strstrip(parents[--count]);
     if (strcmp(parent, "hicolor"))
-      add_theme(paths, roots, seen, parent, size);
+      g_queue_push_head(&search->pending, g_strdup(parent));
   }
 }
 
-static void theme_dirs(GPtrArray *paths, int size) {
-  g_autoptr(GPtrArray) roots = g_ptr_array_new_with_free_func(g_free);
-  add_icon_dir(roots, g_build_filename(g_get_home_dir(), ".icons", NULL));
-  add_icon_dir(roots, g_build_filename(g_get_user_data_dir(), "icons", NULL));
-  for (const char *const *dir = g_get_system_data_dirs(); *dir; dir++)
-    add_icon_dir(roots, g_build_filename(*dir, "icons", NULL));
-  g_autoptr(GHashTable) seen =
-      g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
-  add_theme(paths, roots, seen, icon_theme, size);
-  add_theme(paths, roots, seen, "hicolor", size);
+static const char *next_dir(struct theme_search *search, int size) {
+  for (;;) {
+    while (search->dirs && search->dir < search->dirs->len) {
+      char *dir =
+          g_array_index(search->dirs, struct icon_dir, search->dir).path;
+      while (search->root < search->roots->len) {
+        char *root = search->roots->pdata[search->root++];
+        char *path = g_build_filename(root, search->name, dir, NULL);
+        if (g_file_test(path, G_FILE_TEST_IS_DIR)) {
+          g_ptr_array_add(search->paths, path);
+          return path;
+        }
+        g_free(path);
+      }
+      g_free(dir);
+      search->dir++;
+      search->root = 0;
+    }
+    g_clear_pointer(&search->dirs, g_array_unref);
+    g_free(search->name);
+    search->name = g_queue_pop_head(&search->pending);
+    const char *name = search->name;
+    if (!name)
+      return NULL;
+    if (*name && !strchr(name, '/') && strcmp(name, ".") &&
+        strcmp(name, "..") && g_hash_table_add(search->seen, g_strdup(name)))
+      load_theme(search, size);
+  }
+}
+
+static pixman_image_t *themed_icon(const char *name, int size) {
+  static struct theme_search search;
+  static int initialized;
+  if (!initialized) {
+    initialized = 1;
+    if (!icon_theme)
+      icon_theme = desktop_theme();
+    if (icon_theme)
+      start_search(&search, icon_theme);
+  }
+  if (!search.paths)
+    return NULL;
+  for (unsigned i = 0;; i++) {
+    const char *dir = i < search.paths->len ? search.paths->pdata[i]
+                                            : next_dir(&search, size);
+    if (!dir)
+      return NULL;
+    pixman_image_t *image = lookup(dir, name, size);
+    if (image)
+      return image;
+  }
 }
 
 static GPtrArray *icon_dirs(int size) {
   GPtrArray *paths = g_ptr_array_new();
-  if (icon_theme)
-    theme_dirs(paths, size);
   const char *dirs[] = {
       "icons",
       "pixmaps",
@@ -241,6 +323,9 @@ static pixman_image_t *resolve(const char *name, int size) {
     return decode(name, size);
   if (strchr(name, '/'))
     return NULL;
+  pixman_image_t *themed = themed_icon(name, size);
+  if (themed)
+    return themed;
   static GPtrArray *paths[2];
   for (int pass = 0; pass < 2; pass++) {
     if (!paths[pass])

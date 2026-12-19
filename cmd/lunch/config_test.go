@@ -101,11 +101,14 @@ func TestConfigTemplate(t *testing.T) {
 	if !reflect.DeepEqual(readConfig(), defaults) {
 		t.Fatal("generated config changed defaults")
 	}
-	custom := []byte("compact: true # keep this comment\n")
+	if !defaults.Icons {
+		t.Fatal("icons should be enabled by default")
+	}
+	custom := []byte("compact: true # keep this comment\nicons: false\n")
 	if err := os.WriteFile(path, custom, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if !readConfig().Compact {
+	if cfg := readConfig(); !cfg.Compact || cfg.Icons {
 		t.Fatal("ignored existing config")
 	}
 	if data, err := os.ReadFile(path); err != nil || !bytes.Equal(data, custom) {

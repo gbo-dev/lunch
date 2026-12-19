@@ -12,11 +12,8 @@ static void init_locale(void) { setlocale(LC_ALL, ""); }
 */
 import "C"
 import (
-	"io"
-	"os"
 	"slices"
 	"strings"
-	"time"
 	"unsafe"
 )
 
@@ -50,10 +47,14 @@ type desktop struct {
 	icon     *C.char
 }
 
-func applications() []item {
+func applications(icons bool) []item {
+	var enabled C.int
+	if icons {
+		enabled = 1
+	}
 	scores := usageScores()
 	var items []item
-	for a := C.applications(); a != nil; a = C.next_application(a) {
+	for a := C.applications(enabled); a != nil; a = C.next_application(a) {
 		it := entry(C.GoString(a.name))
 		it.keywords = strings.ToLower(C.GoString(a.keywords))
 		id := C.GoString(a.id)
@@ -123,7 +124,7 @@ func (f finish) native() C.finish {
 }
 
 func openMenu(t theme, cfg config) {
-	if cfg.IconTheme != "" {
+	if cfg.Icons && cfg.IconTheme != "" {
 		theme := C.CString(cfg.IconTheme)
 		C.set_icon_theme(theme)
 		C.free(unsafe.Pointer(theme))
@@ -186,22 +187,8 @@ func draw(p *picker, prompt string) {
 	C.present()
 }
 
-// Bound both the time and space a clipboard owner can take from the picker.
 func clipboardText() string {
-	r, w, err := os.Pipe()
-	if err != nil {
-		return ""
-	}
-	defer r.Close()
-	ok := C.paste_clipboard(C.int(w.Fd()))
-	w.Close()
-	if ok == 0 || r.SetReadDeadline(time.Now().Add(250*time.Millisecond)) != nil {
-		return ""
-	}
-	const limit = 16 << 10
-	data, err := io.ReadAll(io.LimitReader(r, limit+1))
-	if err != nil || len(data) > limit {
-		return ""
-	}
-	return string(data)
+	var data [16<<10 + 1]byte
+	n := C.paste_clipboard((*C.char)(unsafe.Pointer(&data[0])), C.int(len(data)))
+	return string(data[:n])
 }

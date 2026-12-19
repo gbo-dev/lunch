@@ -135,6 +135,7 @@ type config struct {
 	Layout     layout
 	Background background
 	Compact    bool
+	Icons      bool
 	Font       string
 	IconTheme  string `yaml:"icon_theme"`
 	Theme      themeSetting
@@ -143,6 +144,7 @@ type config struct {
 
 func readConfig() config {
 	cfg := config{
+		Icons:  true,
 		Layout: layout{Width: 680, Rows: 8, Padding: 10, Radius: 19},
 		Background: background{
 			Search: finish{Style: "Graphite", Glow: 45, Grain: 1},

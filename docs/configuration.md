@@ -15,6 +15,7 @@ compact: true
 | --- | --- | --- |
 | `theme` | `Default` | A theme name or [inline colors](#inline-colors) |
 | `font` | `Inter` | Any family or `.System` for system sans-serif, also used for missing fonts |
+| `icons` | `true` | Set to `false` for text-only application results |
 | `icon_theme` | `""` | Installed icon theme directory name, such as `Adwaita` or `breeze` |
 | [`layout`](#layout) | 680 wide, 8 rows | Width, visible rows, padding and corner radius |
 | [`background`](#background-effects) | Graphite on search, grain only on list | Separate glow and grain controls for each area |
@@ -25,11 +26,18 @@ Clearing the query hides the list. Enter only activates visible results.
 
 ## Application icons
 
-Set `icon_theme` to search that theme, its inherited themes and then `hicolor`.
-Lunch reads `index.theme` from `~/.icons` and the XDG data directories and
-prefers sizes close to the rendered icon. Missing icons fall back to the
-default lookup. Leave the name empty for the built-in search of common
-locations without loading theme indexes. Absolute icon paths take priority.
+Set `icons: false` to skip icon lookup and decoding and use the full row
+for text. This affects only the application list.
+
+`icon_theme` overrides desktop settings. Otherwise Lunch checks the local
+GTK 4 and GTK 3 `settings.ini` files and `kdeglobals` under the XDG config
+directory, checking KDE first on Plasma. No settings service is required.
+
+For named icons, Lunch searches the theme, its inherited themes and then
+`hicolor`. It reads `index.theme` from `~/.icons` and the XDG data directories,
+preferring sizes close to the rendered icon. It checks directories as needed
+and falls back to common locations if no theme or match is found. Absolute
+icon paths take priority.
 
 ## Layout
 

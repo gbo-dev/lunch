@@ -13,7 +13,7 @@ application *next_application(application *app) {
   return next;
 }
 
-application *applications(void) {
+application *applications(int icons) {
   application *head = NULL;
   GList *apps = g_app_info_get_all();
   for (GList *node = apps; node; node = node->next) {
@@ -34,9 +34,11 @@ application *applications(void) {
         g_strjoin(" ", tags ? tags : "", g_app_info_get_executable(info),
                   g_desktop_app_info_get_generic_name(desktop), NULL);
     g_free(tags);
-    app->icon = g_desktop_app_info_get_string(desktop, "Icon");
-    if (!app->icon)
-      app->icon = g_strdup("");
+    if (icons) {
+      app->icon = g_desktop_app_info_get_string(desktop, "Icon");
+      if (!app->icon)
+        app->icon = g_strdup("");
+    }
     app->next = head;
     head = app;
   }
