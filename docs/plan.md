@@ -1,20 +1,27 @@
 # Open work
 
-1. Bring resting memory and 10,000-row startup within the
-   [performance budgets](requirements.md#performance-budgets). Check both
-   metrics together when tuning Go heap page sizes.
-2. Verify first-key handling, cold starts and physical presentation on niri
-   at the target refresh rate. Check terminal and D-Bus activation, desktop
-   entry overrides and session power inhibitors outside the stubbed tests.
-3. Evaluate the [extension proposal](adr/0002-extensions.md) with a real
-   tool that outgrows plain dmenu input.
-4. Test the amd64 and arm64 [release archives](releases.md) on systems
-   with glibc 2.39. Verify native dependencies and performance on both
-   architectures before lowering the documented glibc minimum.
+1. Verify first-key handling and cold starts on niri. Check terminal and
+   D-Bus activation, desktop entry overrides and session power inhibitors
+   outside the stubbed tests.
+2. After refinement, run the [benchmarks](benchmark.md) against the
+   [performance budgets](requirements.md#performance-budgets). Check
+   resting memory, 10,000-row startup and physical presentation at the
+   target refresh rate. Compare icons on and off, including oversized PNGs
+   and time to first results in compact mode.
+3. If decoding dominates, evaluate a bounded thumbnail cache under
+   `$XDG_CACHE_HOME/lunch/` (default `~/.cache/lunch/`). Preserve originals,
+   key by rendered size, invalidate stale entries and tolerate deletion.
+   Compare empty and warm caches before adopting it.
 
-## Known limits
+## Later
 
-- Output sizing and configuration are read on open. Reopen after changes.
+- Evaluate the [extension proposal](adr/0002-extensions.md) with a real
+  tool that outgrows plain dmenu input.
+- Consider basic mouse support if its scope and performance cost are small.
+
+## Current behavior
+
+- Reopen Lunch to apply display and configuration changes.
 - Icon decoding supports PNG and SVG.
 - Editing works by Unicode code point. Full IME support, bidirectional editing
   and mouse selection are omitted.

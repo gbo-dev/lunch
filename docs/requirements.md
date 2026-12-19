@@ -1,4 +1,4 @@
-# Release requirements
+# Requirements
 
 - Run on Linux with Wayland layer-shell, independently of desktop settings
   services. No daemon, background indexer or extension execution on startup.

@@ -1,37 +1,11 @@
 Lunch's MIT license applies to its original code. Third-party components
-retain their own licenses. The paths below refer to the release archive.
+retain their own licenses.
 
-Go runtime and standard library
-  notices/Go-LICENSE
+The layer-shell protocol includes its copyright and permission notice in
+bench/layer.xml. scripts/bindings.sh generates the remaining bindings from
+the system wayland-protocols package.
 
-go.yaml.in/yaml/v3 v3.0.5
-  notices/go-yaml-LICENSE and notices/go-yaml-NOTICE
-  Full Apache License 2.0 text in notices/licenses/Apache-2.0.txt
-
-Wayland protocol bindings
-  notices/wayland.txt, notices/layer.txt, notices/xdg-shell.txt,
-  notices/viewporter.txt
-  and notices/fractional-scale-v1.txt
-  The layer-shell protocol also carries its notice in bench/layer.xml.
-
-resvg C API and Rust dependencies
-  resvg is used under MIT. notices/crates.txt lists the resolved packages
-  and their upstream license expressions, including build tools.
-  See notices/crates/ for the original license and attribution files,
-  notices/resvg-authors.txt for contributors and notices/licenses/ for
-  full license texts. Where MIT is an alternative, we choose MIT.
-  See color_quant-1.1.0/source-notices.txt under notices/crates/ for
-  the NeuQuant copyright and permission notice.
-  Additional terms joined by AND apply as well, including Unicode-3.0.
-
-Rust standard library
-  notices/COPYRIGHT-library.html and notices/licenses/
-
-System libraries
-  Lunch dynamically links to the host's Wayland, xkbcommon, Pixman, fcft,
-  libpng, GLib, GObject, GIO and C runtime libraries. These libraries are
-  supplied by the operating system and are not included in the archive.
-  GLib, GObject and GIO are available under LGPL-2.1-or-later. See
-  notices/LGPL-2.1.txt. Lunch supports replacing the shared libraries with
-  compatible versions and places no restrictions on reverse engineering
-  to debug such modifications.
+Local builds use the Go runtime and standard library, go.yaml.in/yaml/v3
+(see LICENSE and NOTICE in the module), and system libraries including
+Wayland, xkbcommon, Pixman, fcft, libpng, resvg, GLib, GObject and GIO.
+Consult those packages for their licenses when redistributing a build.
