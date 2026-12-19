@@ -141,7 +141,15 @@ def compare_apps():
 def smoke():
     session["XDG_CONFIG_HOME"] = runtime
     session["XDG_STATE_HOME"] = runtime + "/state"
-    def check(args, keys, expected=b"", status=0, data=b"", **env):
+
+    def wait_for_file(path):
+        for _ in range(100):
+            if path.exists():
+                return
+            time.sleep(.01)
+        raise RuntimeError(f"activation did not create {path.name}")
+
+    def check(args, keys, expected=b"", status=0, data=b"", event="P", **env):
         with sp.Popen([launcher, *args], env=dict(session, **env), stdin=sp.PIPE,
                       stdout=sp.PIPE) as proc:
             proc.stdin.write(data)
@@ -149,7 +157,7 @@ def smoke():
             try:
                 while select.select([sway.stdout], [], [], 3)[0]:
                     line = sway.stdout.readline()
-                    if line.startswith(f"{proc.pid} P ".encode()):
+                    if line.startswith(f"{proc.pid} {event} ".encode()):
                         break
                 else:
                     raise RuntimeError(("no window", proc.poll(), args))
@@ -172,6 +180,9 @@ def smoke():
           data=b"Grape\nApple\n")
     check(["--dmenu"], ["zz", *enter, *cancel], status=1, data=b"A\n")
     check(["--dmenu"], cancel, status=1)
+    # A burst at the list boundary must leave the next navigation key intact.
+    check(["--dmenu"], ["-k", "Up"] * 150 + down + enter,
+          b"Beta\n", data=b"Alpha\nBeta\n")
     for key in (["w"], ["-k", "BackSpace"]):
         check(["--dmenu"], ["red blue", "-M", "ctrl", *key, "-m", "ctrl", *enter],
               b"Red apple\n", data=b"Orange\nRed apple\n")
@@ -206,19 +217,14 @@ def smoke():
     (apps / "hidden.desktop").write_text(
         '[Desktop Entry]\nType=Application\nName=Fruit\nNoDisplay=true\nExec=/usr/bin/false\n')
     (apps / "alpha.desktop").write_text(
-        '[Desktop Entry]\nType=Application\nName=Alpha\nExec=/usr/bin/true\n')
+        '[Desktop Entry]\nType=Application\nName=Alpha\nIcon=lunch-missing-fixture\nExec=/usr/bin/true\n')
     isolated = dict(XDG_DATA_HOME=runtime, XDG_DATA_DIRS=runtime,
                     DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent")
     history = root / "state/lunch/usage.json"
     assert not history.exists()
     # Launch an absolute Exec with no gio command on PATH.
     check([], ["fruit", *enter], PATH=runtime, **isolated)
-    for _ in range(50):
-        if target.exists():
-            break
-        time.sleep(.01)
-    else:
-        raise RuntimeError("desktop activation failed")
+    wait_for_file(target)
     check([], enter, **isolated)
     stats = json.loads(history.read_text())
     assert list(stats) == ["sample.desktop"] and stats["sample.desktop"]["score"] > 1.9
@@ -229,9 +235,67 @@ def smoke():
     check([], ["broken", *enter], status=2, **isolated)
     assert history.read_bytes() == previous
 
+    # Lower-priority copies must not override a user desktop entry.
+    system = root / "system"
+    (system / "applications").mkdir(parents=True)
+    (system / "applications/sample.desktop").write_text(
+        '[Desktop Entry]\nType=Application\nName=Sample\nExec=/usr/bin/false\n')
+    isolated["XDG_DATA_DIRS"] = str(system)
+    isolated["XDG_STATE_HOME"] = str(root / "activation-state")
+    target.unlink()
+    check([], ["sample", *enter], **isolated)
+    wait_for_file(target)
+
+    # Let GIO choose a terminal on an isolated PATH.
+    terminal = root / "xterm"
+    terminal.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$XDG_DATA_HOME/terminal-args"\n')
+    terminal.chmod(0o700)
+    (apps / "console.desktop").write_text(
+        '[Desktop Entry]\nType=Application\nName=Console\nTerminal=true\nExec=/usr/bin/true example\n')
+    check([], ["console", *enter], PATH=runtime, **isolated)
+    wait_for_file(root / "terminal-args")
+    assert (root / "terminal-args").read_text().splitlines()[-2:] == ["/usr/bin/true", "example"]
+
+    if shutil.which("dbus-daemon") and shutil.which("dbus-test-tool"):
+        # A private bus activates the service only if GIO uses D-Bus.
+        service = "org.example.LunchFixture"
+        services = root / "dbus-1/services"
+        services.mkdir(parents=True)
+        echo = root / "echo-service"
+        echo.write_text(f"#!/bin/sh\ntouch {root}/activated\nexec dbus-test-tool echo --name={service}\n")
+        echo.chmod(0o700)
+        (services / f"{service}.service").write_text(
+            f"[D-BUS Service]\nName={service}\nExec={echo}\n")
+        (apps / f"{service}.desktop").write_text(
+            "[Desktop Entry]\nType=Application\nName=BusFixture\nDBusActivatable=true\nExec=/usr/bin/false\n")
+        with sp.Popen(["dbus-daemon", "--session", "--nofork", "--print-address=1"],
+                      env=dict(session, **isolated), stdout=sp.PIPE, text=True) as bus:
+            try:
+                address = bus.stdout.readline().strip()
+                assert address
+                check([], ["busfixture", *enter], **dict(isolated, DBUS_SESSION_BUS_ADDRESS=address))
+                wait_for_file(root / "activated")
+            finally:
+                bus.terminate()
+    del isolated["XDG_STATE_HOME"]
+
     # No real power commands or user configuration in the test session.
     (root / "lunch").mkdir(exist_ok=True)
     config_path = root / "lunch/config.yaml"
+    for invalid, message in (("layout: {rows: 0}", "layout.rows"),
+                             ("icon_theme: /tmp", "icon_theme"),
+                             ('theme: {accent: "#GGGGGG"}', "line 1")):
+        config_path.write_text(invalid)
+        result = sp.run([launcher, "--dmenu"], input=b"", env=session, stderr=sp.PIPE, timeout=3)
+        assert result.returncode == 2 and str(config_path) in result.stderr.decode() and message in result.stderr.decode()
+    # Send the first key on buffer commit, without waiting for presentation.
+    config_path.write_text("compact: true\nicons: false\n")
+    check([], ["a", *enter], event="C", **dict(isolated, XDG_STATE_HOME=str(root / "early")))
+    assert list(json.loads((root / "early/lunch/usage.json").read_text())) == ["alpha.desktop"]
+    config_path.write_text("layout: {width: 320, padding: 32, rows: 16, radius: 24}\n")
+    check([], [*down, *cancel], status=1, **isolated)
+    long_label = b"a" * 1023 + "🍇".encode()
+    check(["--dmenu"], enter, long_label + b"\n", data=long_label)
     power = {"lock": ["swaylock"], "reboot": ["reboot"], "shutdown": ["poweroff"],
              "logout": ["niri", "msg", "action", "quit"]}
     for family in (".System", "Lunch Missing Font 4729", "DejaVu Sans"):
@@ -328,7 +392,8 @@ with tempfile.TemporaryDirectory() as runtime:
     for var in ["WAYLAND_DISPLAY", "WAYLAND_SOCKET", "SWAYSOCK", "DISPLAY", "GODEBUG"]:
         session.pop(var, None)
     config = Path(runtime) / "config"
-    config.write_text("swaybg_command -\nxwayland disable\noutput HEADLESS-1 mode 1280x720@60Hz\n")
+    scale = "1.25" if sys.argv[1:] == ["smoke"] else "1"
+    config.write_text(f"swaybg_command -\nxwayland disable\noutput HEADLESS-1 mode 1280x720@60Hz scale {scale}\n")
     # Use an unprivileged copy so tracing needs no file capabilities.
     binary = shutil.copy(shutil.which("sway"), runtime)
     sway = sp.Popen([binary, "-c", config], env=dict(session, LD_PRELOAD=str(out / "trace.so")),

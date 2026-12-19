@@ -19,6 +19,11 @@ Fuzzel. Results go to `bench/out/`.
 Use `just bench 1` for a quick check at each list size. Short runs write
 `lunch-trial.csv` and leave the full results intact.
 
+The smoke suite uses 125% output scaling and sends a compact-mode key
+at the first buffer commit. It also checks clipboard paste when `wl-copy`
+is installed and private bus activation when both `dbus-daemon` and
+`dbus-test-tool` are available. Timing runs use 100% scaling.
+
 ## Interpretation
 
 Each full comparison randomizes order, discards two warmups per variant, times 100

@@ -30,9 +30,11 @@ application *applications(int icons) {
     app->name = g_strdup(g_app_info_get_name(info));
     const char *const *words = g_desktop_app_info_get_keywords(desktop);
     char *tags = words ? g_strjoinv(" ", (char **)words) : NULL;
-    app->keywords =
-        g_strjoin(" ", tags ? tags : "", g_app_info_get_executable(info),
-                  g_desktop_app_info_get_generic_name(desktop), NULL);
+    const char *exec = g_app_info_get_executable(info);
+    // A D-Bus-only entry may omit Exec. A NULL in the middle of
+    // g_strjoin would also discard its generic name.
+    app->keywords = g_strjoin(" ", tags ? tags : "", exec ? exec : "",
+                              g_desktop_app_info_get_generic_name(desktop), NULL);
     g_free(tags);
     if (icons) {
       app->icon = g_desktop_app_info_get_string(desktop, "Icon");

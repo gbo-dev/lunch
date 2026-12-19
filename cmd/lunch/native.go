@@ -14,6 +14,7 @@ import "C"
 import (
 	"slices"
 	"strings"
+	"unicode/utf8"
 	"unsafe"
 )
 
@@ -178,13 +179,23 @@ func draw(p *picker, prompt string) {
 		if row+p.first == p.pos {
 			sel = 1
 		}
-		label := it.label
-		if len(label) > 1024 {
-			label = label[:1024]
-		}
-		text(row+1, []rune(label), -1, -1, sel, 0, icon)
+		text(row+1, []rune(displayLabel(it.label)), -1, -1, sel, 0, icon)
 	}
 	C.present()
+}
+
+// Limit shaping work without splitting a multibyte character. Keep the
+// original label intact for matching and dmenu output.
+func displayLabel(label string) string {
+	const limit = 1024
+	if len(label) <= limit {
+		return label
+	}
+	end := limit
+	for end > 0 && !utf8.RuneStart(label[end]) {
+		end--
+	}
+	return label[:end]
 }
 
 func clipboardText() string {

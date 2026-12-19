@@ -76,6 +76,7 @@ func (l themeList) changeTheme(rows int) bool {
 	p.filter()
 	p.selectRow(l.active)
 	active := l.active
+	draw(&p, "Change Theme")
 	choice := p.choose("Change Theme", false, func(i int) {
 		if active != i {
 			applyTheme(options[i].Colors)

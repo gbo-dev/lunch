@@ -4,6 +4,7 @@ import (
 	"bytes"
 	_ "embed"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -18,11 +19,11 @@ type color uint32
 func (c *color) UnmarshalYAML(node *yaml.Node) error {
 	value := node.Value
 	if node.Kind != yaml.ScalarNode || len(value) != 7 || value[0] != '#' {
-		return errors.New("expected a color in #RRGGBB format")
+		return fmt.Errorf("line %d: expected a quoted color like \"#123456\"", node.Line)
 	}
 	rgb, err := strconv.ParseUint(value[1:], 16, 24)
 	if err != nil {
-		return err
+		return fmt.Errorf("line %d: invalid hex color %q, expected #RRGGBB", node.Line, value)
 	}
 	*c = color(rgb) | 0xff000000
 	return nil
@@ -151,15 +152,18 @@ func readConfig() config {
 			List:   finish{Style: "None", Glow: 55, Grain: 1},
 		},
 	}
-	readYAML("config.yaml", &cfg)
+	path := readYAML("config.yaml", &cfg)
+	if strings.ContainsAny(cfg.IconTheme, "/\x00") || cfg.IconTheme == "." || cfg.IconTheme == ".." {
+		fail(path + ": icon_theme must be a directory name, such as Adwaita")
+	}
 	if err := cfg.Layout.validate(); err != nil {
-		fail("config.yaml: layout: " + err.Error())
+		fail(path + ": layout." + err.Error())
 	}
 	if err := cfg.Background.Search.validate(); err != nil {
-		fail("config.yaml: background.search: " + err.Error())
+		fail(path + ": background.search: " + err.Error())
 	}
 	if err := cfg.Background.List.validate(); err != nil {
-		fail("config.yaml: background.list: " + err.Error())
+		fail(path + ": background.list: " + err.Error())
 	}
 	return cfg
 }
@@ -180,10 +184,10 @@ func createConfig(path string) {
 	file.Write(configTemplate)
 }
 
-func readYAML(file string, dst any) {
+func readYAML(file string, dst any) string {
 	dir, err := os.UserConfigDir()
 	if err != nil {
-		return
+		return file
 	}
 	path := filepath.Join(dir, "lunch", file)
 	data, err := os.ReadFile(path)
@@ -191,12 +195,13 @@ func readYAML(file string, dst any) {
 		if file == "config.yaml" {
 			createConfig(path)
 		}
-		return
+		return path
 	}
 	if err != nil {
 		fail(err.Error())
 	}
 	decodeYAML(path, data, dst)
+	return path
 }
 
 func decodeYAML(path string, data []byte, dst any) {

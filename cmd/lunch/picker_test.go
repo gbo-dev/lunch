@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -172,5 +173,31 @@ func TestPaste(t *testing.T) {
 	p.edit(selectAll)
 	if p.paste("") || !p.paste("🍇") || string(p.query) != "🍇" || p.cursor != 1 || p.anchor != 1 || len(p.hits) != 0 {
 		t.Fatal("paste should replace the selection without accepting stale results")
+	}
+}
+
+func TestAppInitialsAndMetadata(t *testing.T) {
+	// Catalog order represents descending usage.
+	items := []item{entry("Editor"), entry("Video Scanner"), entry("Visual Studio Code"), entry("VSCodium")}
+	items[0].keywords = "vsc"
+	for i := range items {
+		items[i].app = &desktop{}
+	}
+	p := picker{items: items, query: []rune("VSC")}
+	p.filter()
+	if !slices.Equal(p.hits, []int{3, 2, 1, 0}) {
+		t.Fatalf("app order %v", p.hits)
+	}
+	p.items = []item{entry("Video Scanner"), entry("Visual Studio Code")}
+	p.filter()
+	if !slices.Equal(p.hits, []int{0, 1}) {
+		t.Fatalf("dmenu order %v", p.hits)
+	}
+}
+
+func TestDisplayLabel(t *testing.T) {
+	prefix := strings.Repeat("a", 1023)
+	if displayLabel(prefix+"🍇") != prefix || displayLabel(prefix+"b🍇") != prefix+"b" {
+		t.Fatal("label cutoff split a character or dropped a complete one")
 	}
 }

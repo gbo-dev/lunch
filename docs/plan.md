@@ -1,8 +1,8 @@
 # Open work
 
-1. Verify first-key handling and cold starts on niri. Check terminal and
-   D-Bus activation, desktop entry overrides and session power inhibitors
-   outside the stubbed tests.
+1. Verify first-key handling, focus changes and cold starts on niri.
+   Check fractional scaling on a physical display, the configured terminal,
+   installed D-Bus applications and session power inhibitors.
 2. After refinement, run the [benchmarks](benchmark.md) against the
    [performance budgets](requirements.md#performance-budgets). Check
    resting memory, 10,000-row startup and physical presentation at the

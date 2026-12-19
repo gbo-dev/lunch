@@ -14,19 +14,28 @@ type item struct {
 
 func entry(name string) item { return item{label: name, folded: strings.ToLower(name)} }
 
+const (
+	exactMatch = iota
+	prefixMatch
+	wordMatch
+	initialsMatch
+	subsequenceMatch
+	metadataMatch
+)
+
 func rank(text, query string) int {
 	if query == "" || text == query {
-		return 0
+		return exactMatch
 	}
 	if strings.HasPrefix(text, query) {
-		return 1
+		return prefixMatch
 	}
 	rest := query
 	next, width := utf8.DecodeRuneInString(rest)
 	boundary := true
 	for i, r := range text {
 		if boundary && strings.HasPrefix(text[i:], query) {
-			return 2
+			return wordMatch
 		}
 		boundary = !unicode.IsLetter(r) && !unicode.IsNumber(r)
 		if r == next && width > 0 {
@@ -35,9 +44,33 @@ func rank(text, query string) int {
 		}
 	}
 	if rest == "" {
-		return 3
+		return subsequenceMatch
 	}
 	return -1
+}
+
+// Only promote consecutive word initials in application names. Dmenu
+// keeps its original order for equally ranked subsequences.
+func initials(text, query string) bool {
+	boundary := true
+	for _, r := range text {
+		if !unicode.IsLetter(r) && !unicode.IsNumber(r) {
+			boundary = true
+			continue
+		}
+		if boundary {
+			first, width := utf8.DecodeRuneInString(query)
+			if r != first {
+				return false
+			}
+			query = query[width:]
+			if query == "" {
+				return true
+			}
+			boundary = false
+		}
+	}
+	return false
 }
 
 type picker struct {
@@ -47,7 +80,7 @@ type picker struct {
 	query                      []rune
 	cursor, anchor, pos, first int
 	hits                       []int
-	buckets                    [4][]int
+	buckets                    [metadataMatch + 1][]int
 }
 
 func (p *picker) collapsed() bool {
@@ -78,8 +111,11 @@ func (p *picker) filter() {
 	}
 	for i, it := range p.items {
 		k := rank(it.folded, q)
+		if k == subsequenceMatch && it.app != nil && initials(it.folded, q) {
+			k = initialsMatch
+		}
 		if k < 0 && it.keywords != "" && strings.Contains(it.keywords, q) {
-			k = 3
+			k = metadataMatch
 		}
 		if k >= 0 {
 			p.buckets[k] = append(p.buckets[k], i)

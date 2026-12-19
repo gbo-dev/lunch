@@ -18,6 +18,7 @@ func fail(msg string) {
 func pick(items []item, rows int, prompt string, confirm bool) int {
 	p := picker{items: items, rows: rows}
 	p.filter()
+	draw(&p, prompt)
 	id := p.choose(prompt, confirm, nil)
 	if id < 0 {
 		os.Exit(1)
@@ -26,14 +27,8 @@ func pick(items []item, rows int, prompt string, confirm bool) int {
 }
 
 func (p *picker) choose(prompt string, confirm bool, preview func(int)) int {
-	for changed := true; ; {
-		if changed {
-			if preview != nil && len(p.hits) > 0 {
-				preview(p.hits[p.pos])
-			}
-			draw(p, prompt)
-		}
-		changed = false
+	for {
+		changed := false
 		switch k := nextKey(); k {
 		case escape:
 			return -1
@@ -49,6 +44,12 @@ func (p *picker) choose(prompt string, confirm bool, preview func(int)) int {
 			if !confirm || k == up || k == down {
 				changed = p.edit(k)
 			}
+		}
+		if changed {
+			if preview != nil && len(p.hits) > 0 {
+				preview(p.hits[p.pos])
+			}
+			draw(p, prompt)
 		}
 	}
 }
@@ -154,11 +155,21 @@ func main() {
 	catalog := make(chan []item, 1)
 	go func() { catalog <- applications(cfg.Icons) }()
 	openMenu(themes.current().Colors, cfg)
+	const prompt = "Search applications"
+	p := picker{compact: cfg.Compact, rows: cfg.Layout.Rows}
+	// Map compact search immediately so the compositor can deliver input
+	// while discovery finishes. Never process Enter against a partial list.
+	if p.compact {
+		draw(&p, prompt)
+	}
 	apps := <-catalog
-	p := picker{items: append(apps, entry("Change Theme")), compact: cfg.Compact, rows: cfg.Layout.Rows}
+	p.items = append(apps, entry("Change Theme"))
 	p.filter()
+	if !p.compact {
+		draw(&p, prompt)
+	}
 	for {
-		choice := p.choose("Search applications", false, nil)
+		choice := p.choose(prompt, false, nil)
 		if choice < 0 {
 			os.Exit(1)
 		}
@@ -166,6 +177,7 @@ func main() {
 			if themes.changeTheme(cfg.Layout.Rows) {
 				return
 			}
+			draw(&p, prompt)
 			continue
 		}
 		launchApp(apps[choice].app)

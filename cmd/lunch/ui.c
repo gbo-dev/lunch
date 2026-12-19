@@ -46,7 +46,8 @@ static void die(const char *msg) {
   fprintf(stderr, "lunch: %s\n", msg);
   exit(2);
 }
-static int ready, keys[128], head, tail;
+static int ready;
+static GQueue keys = G_QUEUE_INIT;
 struct frame {
   struct wl_buffer *buffer;
   pixman_image_t *image;
@@ -105,7 +106,8 @@ static void keymap(void *d, struct wl_keyboard *k, uint32_t fmt, int fd,
   xkb_context_unref(ctx);
   munmap(map, size);
 }
-static int repeat_key, repeat_ms, delay_ms, interval_ms;
+static int repeat_key, delay_ms, interval_ms;
+static gint64 repeat_at;
 static uint32_t repeat_code;
 static void repeat_info(void *d, struct wl_keyboard *k, int32_t rate,
                         int32_t delay) {
@@ -130,7 +132,9 @@ static void key(void *d, struct wl_keyboard *k, uint32_t serial, uint32_t time,
       break;
     case XKB_COMPOSE_CANCELLED:
       xkb_compose_state_reset(compose);
-      return;
+      if (sym != XKB_KEY_Escape)
+        return;
+      break;
     default:
       break;
     }
@@ -203,11 +207,9 @@ static void key(void *d, struct wl_keyboard *k, uint32_t serial, uint32_t time,
       xkb_keymap_key_repeats(xkb_state_get_keymap(state), code + 8)) {
     repeat_code = code;
     repeat_key = value;
-    repeat_ms = delay_ms;
+    repeat_at = g_get_monotonic_time() + (gint64)delay_ms * 1000;
   }
-  if (tail - head >= 128)
-    die("Wayland client failure");
-  keys[tail++ % 128] = value;
+  g_queue_push_tail(&keys, GINT_TO_POINTER(value));
 }
 static void enter(void *d, struct wl_keyboard *k, uint32_t s,
                   struct wl_surface *w, struct wl_array *a) {}
@@ -425,7 +427,7 @@ static int read_line(int fd, char *data, int capacity) {
   gint64 deadline = g_get_monotonic_time() + 50000;
   int used = 0;
   while (used < capacity) {
-    if (head != tail && keys[head % 128] == -XKB_KEY_Escape)
+    if (GPOINTER_TO_INT(g_queue_peek_head(&keys)) == -(int)XKB_KEY_Escape)
       break;
     gint64 left = deadline - g_get_monotonic_time();
     if (left <= 0)
@@ -470,20 +472,26 @@ int paste_clipboard(char *data, int capacity) {
 }
 
 int next_key(void) {
-  while (head == tail) {
+  while (g_queue_is_empty(&keys)) {
     if (repeat_key || toggle_fd >= 0) {
       if (wl_display_flush(display) < 0 && errno != EAGAIN)
         die("Wayland flush failed");
       struct pollfd fds[] = {
           {.fd = wl_display_get_fd(display), .events = POLLIN},
           {.fd = toggle_fd, .events = POLLIN}};
-      int ret = poll(fds, 2, repeat_key ? repeat_ms : -1);
+      // Buffer releases and other display events must not restart the delay.
+      int timeout = -1;
+      if (repeat_key) {
+        gint64 left = repeat_at - g_get_monotonic_time();
+        timeout = MAX(0, (left + 999) / 1000);
+      }
+      int ret = poll(fds, 2, timeout);
       if (ret < 0 && errno == EINTR)
         continue;
       if (ret < 0)
         die("keyboard poll failed");
       if (ret == 0) {
-        repeat_ms = interval_ms;
+        repeat_at = g_get_monotonic_time() + interval_ms * 1000;
         return repeat_key;
       }
       if (fds[1].revents) {
@@ -493,7 +501,7 @@ int next_key(void) {
     }
     dispatch();
   }
-  return keys[head++ % 128];
+  return GPOINTER_TO_INT(g_queue_pop_head(&keys));
 }
 void present(void) {
   current->busy = 1;
@@ -504,8 +512,9 @@ void present(void) {
 }
 
 void close_menu(void) {
-  free(search_bg.pixels);
-  free(list_bg.pixels);
+  g_queue_clear(&keys);
+  g_free(search_bg.pixels);
+  g_free(list_bg.pixels);
   if (toggle_fd >= 0)
     close(toggle_fd);
   wl_display_disconnect(display);

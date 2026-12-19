@@ -34,8 +34,9 @@ The second invocation exits 0 and the dismissed menu exits 1.
 
 ## Search and history
 
-App names rank by exact match, prefix, word start and subsequence. Keywords,
-generic names and executables are also searchable. Usage orders an empty
+App names rank by exact match, prefix, word start, initials and then
+subsequence. For example, `vsc` matches the initials of Visual Studio Code.
+Keywords, generic names and executables rank after name matches. Usage orders an empty
 query and breaks ties within a match class, then names sort alphabetically.
 
 Each successful app launch adds a point. Its weight halves every 14 days.
