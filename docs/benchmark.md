@@ -40,6 +40,10 @@ for `te`. Unsorted Fuzzel returns `Notes 00006`. Their typography, layout,
 matching and app order differ. Memory reports median PSS in MiB. The idle
 check observes ten seconds at 1,000 rows.
 
+Font choice can shift resting PSS by several MiB. Record the resolved font
+when comparing runs. Dmenu uses your Lunch configuration, while the app
+benchmark uses a temporary configuration with the default font.
+
 Headless timing is a proxy. Verify the [budgets](requirements.md#performance-budgets)
 on the target compositor at its actual refresh rate with matched display
 settings. Measure first launches after login separately and check input

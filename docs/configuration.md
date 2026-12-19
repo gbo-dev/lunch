@@ -39,6 +39,12 @@ preferring sizes close to the rendered icon. It checks directories as needed
 and falls back to common locations if no theme or match is found. Absolute
 icon paths take priority.
 
+Lunch caches resized PNGs larger than twice the rendered icon size in
+`$XDG_CACHE_HOME/lunch/icons/` (default `~/.cache/lunch/icons/`). It keeps
+up to 256 thumbnails, checks for source changes and leaves originals alone.
+You can delete this directory at any time. A missing or unwritable cache
+doesn't prevent icons from displaying.
+
 ## Layout
 
 Dimensions use whole numbers and scale together to fit the display. All

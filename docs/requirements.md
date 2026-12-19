@@ -4,6 +4,8 @@
   services. No daemon, background indexer or extension execution on startup.
 - Scale the panel, text and icons together for the active display. Allocate
   panel-sized buffers and resolve only visible icons. Share one theme across menus.
+- Show application icons by default. Only an explicit `icons: false` disables
+  them. Measure application startup and memory with icons enabled.
 - Preview themes without writing to disk. Enter saves the selection without
   rewriting user configuration. Escape restores the previous theme and search.
 - Preserve the first keystroke. Refilter on edits and keep the selected result

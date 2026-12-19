@@ -43,7 +43,7 @@ test-icons:
     trap 'rm -rf "$dir"' EXIT
     cc bench/icons.c -o "$dir/test" $(pkg-config --cflags --libs glib-2.0 pixman-1 libpng) -lresvg
     cd "$dir"
-    HOME="$dir" XDG_CONFIG_HOME="$dir" XDG_DATA_HOME="$dir" XDG_DATA_DIRS="$dir/empty" ./test
+    HOME="$dir" XDG_CACHE_HOME="$dir/cache" XDG_CONFIG_HOME="$dir" XDG_DATA_HOME="$dir" XDG_DATA_DIRS="$dir/empty" ./test
 
 # Run the real CLI on a private display with stubbed power commands
 smoke: build

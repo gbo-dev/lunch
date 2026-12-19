@@ -15,11 +15,20 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
 #include <xkbcommon/xkbcommon-compose.h>
 #include <xkbcommon/xkbcommon.h>
+
+// Avoid faulting whole 2 MiB pages for sparse startup allocations. This
+// must run before the Go heap is initialized. Respect inherited policies.
+static int restore_thp;
+__attribute__((constructor)) static void small_pages(void) {
+  if (prctl(PR_GET_THP_DISABLE, 0, 0, 0, 0) == 0)
+    restore_thp = prctl(PR_SET_THP_DISABLE, 1, 0, 0, 0) == 0;
+}
 
 static struct wp_viewporter *viewporter;
 static struct wp_fractional_scale_manager_v1 *fractional;
@@ -518,6 +527,9 @@ void close_menu(void) {
   if (toggle_fd >= 0)
     close(toggle_fd);
   wl_display_disconnect(display);
+  // Both desktop activation and direct exec inherit the launcher's policy.
+  if (restore_thp)
+    prctl(PR_SET_THP_DISABLE, 0, 0, 0, 0);
 }
 
 // Cache only textured areas. The search field survives list height changes.

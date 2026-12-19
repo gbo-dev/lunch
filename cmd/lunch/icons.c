@@ -1,9 +1,130 @@
 #include "icons.h"
+#include <fcntl.h>
 #include <glib.h>
 #include <png.h>
 #include <resvg/resvg.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+// A fixed slot table bounds disk use without a directory scan. The digest
+// covers source identity, render size and pixels. Collisions are cache misses.
+struct thumbnail {
+  char *path;
+  char *key;
+};
+
+static struct thumbnail thumbnail_for(const char *file, int fd, int size) {
+  struct stat st;
+  if (size > 168 || fstat(fd, &st) || !S_ISREG(st.st_mode))
+    return (struct thumbnail){0};
+  g_autofree char *dir =
+      g_build_filename(g_get_user_cache_dir(), "lunch", "icons", NULL);
+  unsigned slot = (g_str_hash(file) + size) % 256;
+  return (struct thumbnail){
+      g_strdup_printf("%s/%02x", dir, slot),
+      g_strdup_printf("v1:%d:%lu:%lu:%ld:%ld:%ld:%ld:%ld:%s", size,
+                      (unsigned long)st.st_dev, (unsigned long)st.st_ino,
+                      (long)st.st_size, (long)st.st_mtim.tv_sec,
+                      st.st_mtim.tv_nsec, (long)st.st_ctim.tv_sec,
+                      st.st_ctim.tv_nsec, file)};
+}
+
+static void digest(const char *key, const guint8 *pixels, size_t bytes,
+                   guint8 out[32]) {
+  g_autoptr(GChecksum) sum = g_checksum_new(G_CHECKSUM_SHA256);
+  g_checksum_update(sum, (const guint8 *)key, strlen(key));
+  g_checksum_update(sum, pixels, bytes);
+  gsize len = 32;
+  g_checksum_get_digest(sum, out, &len);
+}
+
+static pixman_image_t *load_thumbnail(struct thumbnail t, int size) {
+  if (!t.path)
+    return NULL;
+  int fd = open(t.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+  if (fd < 0)
+    return NULL;
+  size_t bytes = size * size * 4;
+  guint8 expected[32], actual[32];
+  struct stat st;
+  pixman_image_t *image = NULL;
+  if (!fstat(fd, &st) && S_ISREG(st.st_mode) &&
+      st.st_size == bytes + sizeof expected &&
+      read(fd, expected, sizeof expected) == sizeof expected) {
+    image = pixman_image_create_bits(PIXMAN_a8b8g8r8, size, size, NULL, 0);
+    guint8 *pixels = (guint8 *)pixman_image_get_data(image);
+    if (read(fd, pixels, bytes) == bytes) {
+      digest(t.key, pixels, bytes, actual);
+      if (!memcmp(expected, actual, sizeof actual)) {
+        close(fd);
+        return image;
+      }
+    }
+    pixman_image_unref(image);
+  }
+  close(fd);
+  return NULL;
+}
+
+static void save_thumbnail(struct thumbnail t, pixman_image_t *image) {
+  g_autofree char *dir = g_path_get_dirname(t.path);
+  if (g_mkdir_with_parents(dir, 0700))
+    return;
+  size_t bytes =
+      pixman_image_get_stride(image) * pixman_image_get_height(image);
+  g_autofree guint8 *data = g_malloc(bytes + 32);
+  memcpy(data + 32, pixman_image_get_data(image), bytes);
+  digest(t.key, data + 32, bytes, data);
+  // Only publish complete files. Cache writes never need a durable sync.
+  g_autofree char *tmp = g_strconcat(t.path, ".XXXXXX", NULL);
+  int fd = g_mkstemp_full(tmp, O_WRONLY | O_CLOEXEC, 0600);
+  if (fd < 0)
+    return;
+  ssize_t written = write(fd, data, bytes + 32);
+  if (close(fd) || written != bytes + 32 || rename(tmp, t.path))
+    unlink(tmp);
+}
+
+static pixman_image_t *resize_png(png_image *png, int size) {
+  pixman_image_t *image = NULL;
+  png->format = PNG_FORMAT_RGBA;
+  uint8_t *rgba = g_malloc(PNG_IMAGE_SIZE(*png));
+  if (png_image_finish_read(png, NULL, rgba, 0, NULL)) {
+    for (size_t i = 0; i < png->width * png->height * 4; i += 4)
+      for (int c = 0; c < 3; c++)
+        rgba[i + c] = (rgba[i + c] * rgba[i + 3] + 127) / 255;
+    pixman_image_t *src =
+        pixman_image_create_bits(PIXMAN_a8b8g8r8, png->width, png->height,
+                                 (uint32_t *)rgba, png->width * 4);
+    pixman_transform_t t;
+    pixman_transform_init_scale(
+        &t, pixman_double_to_fixed((double)png->width / size),
+        pixman_double_to_fixed((double)png->height / size));
+    pixman_image_set_transform(src, &t);
+    // Large desktop PNGs can be 1024 px. Average the source footprint
+    // instead of sampling four pixels from each large block.
+    int count = 0;
+    pixman_fixed_t *filter = NULL;
+    if (png->width > 2 * size || png->height > 2 * size)
+      filter = pixman_filter_create_separable_convolution(
+          &count, t.matrix[0][0], t.matrix[1][1], PIXMAN_KERNEL_BOX,
+          PIXMAN_KERNEL_BOX, PIXMAN_KERNEL_BOX, PIXMAN_KERNEL_BOX, 3, 3);
+    if (filter) {
+      pixman_image_set_filter(src, PIXMAN_FILTER_SEPARABLE_CONVOLUTION, filter,
+                              count);
+      free(filter);
+    } else
+      pixman_image_set_filter(src, PIXMAN_FILTER_BILINEAR, NULL, 0);
+    image = pixman_image_create_bits(PIXMAN_a8b8g8r8, size, size, NULL, 0);
+    pixman_image_composite32(PIXMAN_OP_SRC, src, NULL, image, 0, 0, 0, 0, 0, 0,
+                             size, size);
+    pixman_image_unref(src);
+  }
+  g_free(rgba);
+  return image;
+}
 
 static pixman_image_t *decode(const char *file, int size) {
   pixman_image_t *image = NULL;
@@ -24,48 +145,28 @@ static pixman_image_t *decode(const char *file, int size) {
       resvg_tree_destroy(tree);
     }
     resvg_options_destroy(opts);
-  } else {
-    png_image png = {.version = PNG_IMAGE_VERSION};
-    if (!png_image_begin_read_from_file(&png, file))
-      return NULL;
-    if (png.width <= 1024 && png.height <= 1024) {
-      png.format = PNG_FORMAT_RGBA;
-      uint8_t *rgba = g_malloc(PNG_IMAGE_SIZE(png));
-      if (png_image_finish_read(&png, NULL, rgba, 0, NULL)) {
-        for (size_t i = 0; i < png.width * png.height * 4; i += 4)
-          for (int c = 0; c < 3; c++)
-            rgba[i + c] = (rgba[i + c] * rgba[i + 3] + 127) / 255;
-        pixman_image_t *src =
-            pixman_image_create_bits(PIXMAN_a8b8g8r8, png.width, png.height,
-                                     (uint32_t *)rgba, png.width * 4);
-        pixman_transform_t t;
-        pixman_transform_init_scale(
-            &t, pixman_double_to_fixed((double)png.width / size),
-            pixman_double_to_fixed((double)png.height / size));
-        pixman_image_set_transform(src, &t);
-        // Large desktop PNGs can be 1024 px. Average the source footprint
-        // instead of sampling four pixels from each large block.
-        int count = 0;
-        pixman_fixed_t *filter = NULL;
-        if (png.width > 2 * size || png.height > 2 * size)
-          filter = pixman_filter_create_separable_convolution(
-              &count, t.matrix[0][0], t.matrix[1][1], PIXMAN_KERNEL_BOX,
-              PIXMAN_KERNEL_BOX, PIXMAN_KERNEL_BOX, PIXMAN_KERNEL_BOX, 3, 3);
-        if (filter) {
-          pixman_image_set_filter(src, PIXMAN_FILTER_SEPARABLE_CONVOLUTION,
-                                  filter, count);
-          free(filter);
-        } else
-          pixman_image_set_filter(src, PIXMAN_FILTER_BILINEAR, NULL, 0);
-        image = pixman_image_create_bits(PIXMAN_a8b8g8r8, size, size, NULL, 0);
-        pixman_image_composite32(PIXMAN_OP_SRC, src, NULL, image, 0, 0, 0, 0, 0,
-                                 0, size, size);
-        pixman_image_unref(src);
-      }
-      g_free(rgba);
-    }
-    png_image_free(&png);
+    return image;
   }
+  FILE *fp = fopen(file, "rbe");
+  if (!fp)
+    return NULL;
+  png_image png = {.version = PNG_IMAGE_VERSION};
+  if (png_image_begin_read_from_stdio(&png, fp) && png.width <= 1024 &&
+      png.height <= 1024) {
+    struct thumbnail t = {0};
+    if (png.width > 2 * size || png.height > 2 * size)
+      t = thumbnail_for(file, fileno(fp), size);
+    image = load_thumbnail(t, size);
+    if (!image) {
+      image = resize_png(&png, size);
+      if (image && t.path)
+        save_thumbnail(t, image);
+    }
+    g_free(t.path);
+    g_free(t.key);
+  }
+  png_image_free(&png);
+  fclose(fp);
   return image;
 }
 

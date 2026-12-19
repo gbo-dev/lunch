@@ -141,6 +141,7 @@ def compare_apps():
 def smoke():
     session["XDG_CONFIG_HOME"] = runtime
     session["XDG_STATE_HOME"] = runtime + "/state"
+    session["XDG_CACHE_HOME"] = runtime + "/cache"
 
     def wait_for_file(path):
         for _ in range(100):
@@ -248,12 +249,15 @@ def smoke():
 
     # Let GIO choose a terminal on an isolated PATH.
     terminal = root / "xterm"
-    terminal.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$XDG_DATA_HOME/terminal-args"\n')
+    terminal.write_text('#!/bin/sh\n/usr/bin/grep ^THP_enabled: /proc/self/status > "$XDG_DATA_HOME/pages"\nprintf "%s\\n" "$@" > "$XDG_DATA_HOME/terminal-args"\n')
     terminal.chmod(0o700)
     (apps / "console.desktop").write_text(
         '[Desktop Entry]\nType=Application\nName=Console\nTerminal=true\nExec=/usr/bin/true example\n')
     check([], ["console", *enter], PATH=runtime, **isolated)
     wait_for_file(root / "terminal-args")
+    policy = [line for line in Path("/proc/self/status").read_text().splitlines()
+              if line.startswith("THP_enabled:")]
+    assert (root / "pages").read_text().splitlines() == policy
     assert (root / "terminal-args").read_text().splitlines()[-2:] == ["/usr/bin/true", "example"]
 
     if shutil.which("dbus-daemon") and shutil.which("dbus-test-tool"):
