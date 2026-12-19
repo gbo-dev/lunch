@@ -15,6 +15,7 @@ compact: true
 | --- | --- | --- |
 | `theme` | `Default` | A theme name or [inline colors](#inline-colors) |
 | `font` | `Inter` | Any family or `.System` for system sans-serif, also used for missing fonts |
+| [`mouse`](controls.md#mouse) | `false` | Set to `true` for hover and left-click. Wheel input is ignored. |
 | `icons` | `true` | Set to `false` for text-only application results |
 | `icon_theme` | `""` | Installed icon theme directory name, such as `Adwaita` or `breeze` |
 | [`layout`](#layout) | 680 wide, 8 rows | Width, visible rows, padding and corner radius |

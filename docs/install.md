@@ -41,7 +41,7 @@ packages them separately.
 | --- | --- |
 | Go 1.24+ with cgo enabled | Build Lunch and its native renderer |
 | C compiler and pkg-config | Compile and link native code |
-| Wayland client library, wayland-scanner and wayland-protocols | Generate bindings and communicate with the compositor |
+| Wayland client library, wayland-scanner and wayland-protocols with cursor-shape-v1 | Generate bindings and communicate with the compositor |
 | libxkbcommon | Keyboard input |
 | fcft with text shaping | Font selection and text rendering |
 | Pixman | Software rendering |

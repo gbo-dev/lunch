@@ -8,3 +8,7 @@
 /cmd/lunch/fractional.h
 /cmd/lunch/fractional.c
 /dist/
+/cmd/lunch/cursor.h
+/cmd/lunch/cursor.c
+/cmd/lunch/tablet.c
+/bench/__pycache__/

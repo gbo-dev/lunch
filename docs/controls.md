@@ -32,6 +32,17 @@ The second invocation exits 0 and the dismissed menu exits 1.
 | Backspace / Delete, Ctrl+U | Delete the selection or one character, or clear the query |
 | Ctrl+W / Ctrl+Backspace, Ctrl+Delete | Delete a word backward or forward |
 
+## Mouse
+
+Mouse support is off by default. Set `mouse: true` in [config.yaml](configuration.md)
+and reopen Lunch to enable it. Hover to highlight a result and left-click
+to activate it. The wheel is ignored. Use Page Up and Page Down to navigate.
+Typing and arrow keys work immediately, even if the pointer rests on a row.
+
+Click outside the panel on the active output to dismiss Lunch. This uses
+Wayland subcompositing and viewporter support. Escape works everywhere.
+Power confirmations ignore hover and guard against an accidental double-click.
+
 ## Search and history
 
 App names rank by exact match, prefix, word start, initials and then

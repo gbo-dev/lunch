@@ -162,7 +162,9 @@ def smoke():
                         break
                 else:
                     raise RuntimeError(("no window", proc.poll(), args))
-                if keys is None:
+                if callable(keys):
+                    keys()
+                elif keys is None:
                     sp.run([launcher, *args], env=dict(session, **env), check=True, timeout=3)
                 else:
                     sp.run(["wtype", *keys], env=session, check=True, timeout=3)
@@ -354,7 +356,57 @@ def smoke():
     config_path.write_text(original)
     check([], [*next_row, *enter], **isolated)
     assert list(json.loads(history.read_text())) == ["sample.desktop"]
-    print("Picker, compact mode, toggle, ranking, application, theme and stubbed power checks passed")
+    # At 125% the default panel starts at (172, 52). Row centers are
+    # 154 and 202. Only send pointer events to this private display.
+    import pointer
+    config_path.write_text("{}\n")
+    with pointer.connect(root / session["WAYLAND_DISPLAY"]) as sock:
+        mouse = pointer.Pointer(sock)
+        rows = b"One\nTwo\nThree\n"
+
+        def finish():
+            time.sleep(.04)
+            sp.run(["wtype", *enter], env=session, check=True, timeout=3)
+
+        def click_second():
+            mouse.move(500, 202)
+            mouse.click()
+
+        def hover_second():
+            mouse.move(500, 154)
+            mouse.move(500, 202)
+            finish()
+
+        def wheel():
+            mouse.move(500, 90)
+            mouse.down()
+            finish()
+
+        def outside():
+            mouse.move(20, 20)
+            mouse.click()
+
+        def ignored_click():
+            click_second()
+            finish()
+
+        check(["--dmenu"], ignored_click, b"One\n", data=rows)
+        config_path.write_text("mouse: true\n")
+        for action in (click_second, hover_second):
+            check(["--dmenu"], action, b"Two\n", data=rows)
+        check(["--dmenu"], wheel, b"One\n", data=rows)
+        check(["--dmenu"], outside, status=1, data=rows)
+
+        def double_click():
+            click_second()
+            time.sleep(.1)
+            mouse.click()
+            finish()
+
+        # The second row is Shutdown in the menu and in its confirmation.
+        config_path.write_text("mouse: true\n" + original)
+        check(["power"], double_click, status=1, PATH=runtime)
+    print("Picker, mouse, compact mode, toggle, ranking, application, theme and stubbed power checks passed")
 
 
 def run():

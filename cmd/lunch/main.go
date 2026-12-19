@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"strings"
 	"syscall"
+	"time"
 )
 
 const usageText = "Usage: lunch [--dmenu | power | --help]\n"
@@ -27,29 +28,48 @@ func pick(items []item, rows int, prompt string, confirm bool) int {
 }
 
 func (p *picker) choose(prompt string, confirm bool, preview func(int)) int {
+	// A double-click opening confirmation must not also confirm it.
+	var allowClick time.Time
+	if confirm {
+		allowClick = time.Now().Add(400 * time.Millisecond)
+	}
 	for {
+		first := p.first
+		k := nextKey()
 		changed := false
-		switch k := nextKey(); k {
-		case escape:
-			return -1
-		case paste:
-			if !confirm {
-				changed = p.paste(clipboardText())
+		switch {
+		case k == outside:
+			os.Exit(1)
+		case k >= clickRow:
+			pos := first + k - clickRow
+			if pos < len(p.hits) && (!confirm || pos == 0 || time.Now().After(allowClick)) {
+				return p.hits[pos]
 			}
-		case accept:
+		case k >= hoverRow:
+			pos := first + k - hoverRow
+			if !confirm && pos < len(p.hits) && pos != p.pos {
+				p.selectRow(pos)
+				changed = true
+			}
+		case k == escape:
+			return -1
+		case k == accept:
 			if len(p.hits) > 0 {
 				return p.hits[p.pos]
 			}
-		default:
-			if !confirm || k == up || k == down {
-				changed = p.edit(k)
+		case k == paste:
+			if !confirm {
+				changed = p.paste(clipboardText())
 			}
+		case !confirm || k == up || k == down:
+			changed = p.edit(k)
 		}
 		if changed {
 			if preview != nil && len(p.hits) > 0 {
 				preview(p.hits[p.pos])
 			}
-			draw(p, prompt)
+			navigation := k == up || k == down || k == pageUp || k == pageDown || k >= hoverRow
+			redraw(p, prompt, !navigation || first != p.first)
 		}
 	}
 }

@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "ui.h"
+#include "cursor.h"
 #include "fractional.h"
 #include "icons.h"
 #include "layer.h"
@@ -8,6 +9,7 @@
 #include <fcntl.h>
 #include <fcft/fcft.h>
 #include <glib.h>
+#include <linux/input-event-codes.h>
 #include <locale.h>
 #include <math.h>
 #include <poll.h>
@@ -42,6 +44,11 @@ static int px(double n) { return (int)lround(n * unit); }
 static struct wl_display *display;
 static struct wl_compositor *compositor;
 static struct wl_shm *shm;
+static struct wl_subcompositor *subcompositor;
+static struct wp_cursor_shape_manager_v1 *shapes;
+static struct wp_cursor_shape_device_v1 *cursor;
+static bool mouse_enabled;
+static int hovered = -1;
 static struct wl_surface *surface;
 static struct zwlr_layer_shell_v1 *shell;
 static struct wl_seat *seat;
@@ -56,6 +63,7 @@ static void die(const char *msg) {
   exit(2);
 }
 static int ready;
+static bool lost_focus;
 static GQueue keys = G_QUEUE_INIT;
 struct frame {
   struct wl_buffer *buffer;
@@ -67,6 +75,9 @@ static struct frame frames[2], *current;
 static void dispatch(void) {
   if (wl_display_dispatch(display) < 0)
     die("Wayland client failure");
+  // Sway can leave and re-enter the same surface in a single pointer update.
+  if (lost_focus)
+    exit(1);
 }
 static void global(void *d, struct wl_registry *r, uint32_t id,
                    const char *name, uint32_t version) {
@@ -75,6 +86,10 @@ static void global(void *d, struct wl_registry *r, uint32_t id,
   var = wl_registry_bind(r, id, &type##_interface, 1)
   BIND(compositor, wl_compositor);
   BIND(shm, wl_shm);
+  if (mouse_enabled) {
+    BIND(subcompositor, wl_subcompositor);
+    BIND(shapes, wp_cursor_shape_manager_v1);
+  }
   BIND(clipboard, wl_data_device_manager);
   BIND(viewporter, wp_viewporter);
   BIND(fractional, wp_fractional_scale_manager_v1);
@@ -218,19 +233,105 @@ static void key(void *d, struct wl_keyboard *k, uint32_t serial, uint32_t time,
     repeat_key = value;
     repeat_at = g_get_monotonic_time() + (gint64)delay_ms * 1000;
   }
+  hovered = -1;
   g_queue_push_tail(&keys, GINT_TO_POINTER(value));
 }
 static void enter(void *d, struct wl_keyboard *k, uint32_t s,
-                  struct wl_surface *w, struct wl_array *a) {}
+                  struct wl_surface *w, struct wl_array *a) {
+  lost_focus = false;
+}
 static void leave(void *d, struct wl_keyboard *k, uint32_t s,
                   struct wl_surface *w) {
-  exit(1);
+  lost_focus = true;
+  repeat_key = 0;
 }
 static void mods(void *d, struct wl_keyboard *k, uint32_t s, uint32_t a,
                  uint32_t b, uint32_t c, uint32_t g) {
   if (state)
     xkb_state_update_mask(state, a, b, c, 0, 0, g);
 }
+static struct wl_pointer *pointer;
+static int logical_w, logical_h, visible_rows;
+static int mouse_x, mouse_y, pressed = -1;
+static bool on_panel;
+
+static int row_top(int row) { return px(68 + panel.padding + 48 * row); }
+
+static int pointer_row(void) {
+  if (!on_panel || mouse_x < px(panel.padding) ||
+      mouse_x >= W - px(panel.padding))
+    return -1;
+  for (int i = 0; i < visible_rows; i++) {
+    int y = row_top(i);
+    if (mouse_y >= y && mouse_y < y + px(48))
+      return i;
+  }
+  return -1;
+}
+
+static void position(wl_fixed_t x, wl_fixed_t y) {
+  mouse_x = floor(wl_fixed_to_double(x) * W / logical_w);
+  mouse_y = floor(wl_fixed_to_double(y) * H / logical_h);
+}
+
+static void pointer_enter(void *d, struct wl_pointer *p, uint32_t serial,
+                          struct wl_surface *target, wl_fixed_t x,
+                          wl_fixed_t y) {
+  if (cursor)
+    wp_cursor_shape_device_v1_set_shape(
+        cursor, serial, WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);
+  hovered = -1;
+  on_panel = target == surface;
+  position(x, y);
+}
+
+static void pointer_leave(void *d, struct wl_pointer *p, uint32_t serial,
+                          struct wl_surface *target) {
+  on_panel = false;
+  pressed = -1;
+}
+
+static void motion(void *d, struct wl_pointer *p, uint32_t time, wl_fixed_t x,
+                   wl_fixed_t y) {
+  if (!on_panel)
+    return;
+  int old_x = mouse_x, old_y = mouse_y;
+  position(x, y);
+  if (mouse_x == old_x && mouse_y == old_y)
+    return;
+  int row = pointer_row();
+  if (row == hovered)
+    return;
+  hovered = row;
+  if (row < 0 || pressed >= 0)
+    return;
+  int last = GPOINTER_TO_INT(g_queue_peek_tail(&keys));
+  if (last >= HOVER_ROW && last < CLICK_ROW)
+    keys.tail->data = GINT_TO_POINTER(HOVER_ROW + row);
+  else
+    g_queue_push_tail(&keys, GINT_TO_POINTER(HOVER_ROW + row));
+}
+
+static void button(void *d, struct wl_pointer *p, uint32_t serial,
+                   uint32_t time, uint32_t code, uint32_t state) {
+  if (code != BTN_LEFT)
+    return;
+  int row = pointer_row();
+  if (state == WL_POINTER_BUTTON_STATE_PRESSED) {
+    pressed = row;
+    if (!on_panel || mouse_y >= current->painted_height)
+      g_queue_push_tail(&keys, GINT_TO_POINTER(OUTSIDE));
+  } else {
+    if (row >= 0 && row == pressed)
+      g_queue_push_tail(&keys, GINT_TO_POINTER(CLICK_ROW + row));
+    pressed = -1;
+  }
+}
+
+// A wheel event must never move the selection.
+static void axis(void *d, struct wl_pointer *p, uint32_t time, uint32_t axis,
+                 wl_fixed_t amount) {}
+
 static void caps(void *d, struct wl_seat *s, uint32_t flags) {
   static const struct wl_keyboard_listener listener = {.keymap = keymap,
                                                        .key = key,
@@ -239,6 +340,27 @@ static void caps(void *d, struct wl_seat *s, uint32_t flags) {
                                                        .modifiers = mods,
                                                        .repeat_info =
                                                            repeat_info};
+  static const struct wl_pointer_listener mouse = {.enter = pointer_enter,
+                                                   .leave = pointer_leave,
+                                                   .motion = motion,
+                                                   .button = button,
+                                                   .axis = axis};
+  if (mouse_enabled && !pointer && (flags & WL_SEAT_CAPABILITY_POINTER)) {
+    pointer = wl_seat_get_pointer(s);
+    if (shapes)
+      cursor = wp_cursor_shape_manager_v1_get_pointer(shapes, pointer);
+    wl_pointer_add_listener(pointer, &mouse, NULL);
+  } else if (pointer && !(flags & WL_SEAT_CAPABILITY_POINTER)) {
+    if (cursor)
+      wp_cursor_shape_device_v1_destroy(cursor);
+    cursor = NULL;
+    if (wl_pointer_get_version(pointer) >= WL_POINTER_RELEASE_SINCE_VERSION)
+      wl_pointer_release(pointer);
+    else
+      wl_pointer_destroy(pointer);
+    pointer = NULL;
+    pointer_leave(NULL, NULL, 0, NULL);
+  }
   static struct wl_keyboard *kbd;
   if (!kbd && (flags & WL_SEAT_CAPABILITY_KEYBOARD)) {
     kbd = wl_seat_get_keyboard(s);
@@ -288,7 +410,9 @@ void apply_palette(palette theme) {
   secondary = solid(colors.muted);
 }
 
-void open_menu(const char *family, finish search, finish list, layout dimensions) {
+void open_menu(const char *family, finish search, finish list, layout dimensions,
+               bool mouse) {
+  mouse_enabled = mouse;
   panel = dimensions;
   search_bg.effect = search;
   list_bg.effect = list;
@@ -314,7 +438,7 @@ void open_menu(const char *family, finish search, finish list, layout dimensions
       shell, surface, NULL, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, "lunch");
   zwlr_layer_surface_v1_add_listener(l, &layers, NULL);
   // Ask the compositor for the active output's usable logical size without
-  // allocating or mapping a fullscreen buffer. Only the panel is mapped.
+  // allocating a fullscreen buffer.
   if (viewporter && fractional) {
     static const struct wp_fractional_scale_v1_listener listener = {preferred};
     struct wp_fractional_scale_v1 *f =
@@ -348,18 +472,24 @@ void open_menu(const char *family, finish search, finish list, layout dimensions
     struct wp_viewport *v = wp_viewporter_get_viewport(viewporter, surface);
     wp_viewport_set_destination(v, width, height);
   }
+  logical_w = width;
+  logical_h = height;
   unit = scale * density;
   W = px(panel.width);
   H = px(full_height);
   const int SIZE = W * H * 4;
+  // An input target behind the panel catches outside clicks without a
+  // screen-sized buffer. Its transparent pixel is never repainted.
+  bool backdrop = pointer && subcompositor && viewporter;
+  int bytes = SIZE * 2 + (backdrop ? 4 : 0);
   int fd = memfd_create("picker", MFD_CLOEXEC);
-  if (fd < 0 || ftruncate(fd, SIZE * 2))
+  if (fd < 0 || ftruncate(fd, bytes))
     die("Wayland client failure");
   char *pixels =
       mmap(NULL, SIZE * 2, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
   if (pixels == MAP_FAILED)
     die("Wayland client failure");
-  struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, SIZE * 2);
+  struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, bytes);
   close(fd);
   for (int i = 0; i < 2; i++) {
     frames[i].buffer = wl_shm_pool_create_buffer(pool, i * SIZE, W, H, W * 4,
@@ -367,6 +497,29 @@ void open_menu(const char *family, finish search, finish list, layout dimensions
     wl_buffer_add_listener(frames[i].buffer, &buffers, &frames[i]);
     frames[i].image = pixman_image_create_bits(
         PIXMAN_a8r8g8b8, W, H, (uint32_t *)(pixels + i * SIZE), W * 4);
+  }
+  if (backdrop) {
+    struct wl_surface *bg = wl_compositor_create_surface(compositor);
+    struct wl_subsurface *sub =
+        wl_subcompositor_get_subsurface(subcompositor, bg, surface);
+    wl_subsurface_place_below(sub, surface);
+    int left = (available_w - width) / 2;
+    int top = (available_h - height) / 2;
+    wl_subsurface_set_position(sub, -left, -top);
+    // Niri can route input to a below-parent subsurface before its parent.
+    // Keep the two input regions disjoint in logical surface coordinates.
+    struct wl_region *outside = wl_compositor_create_region(compositor);
+    wl_region_add(outside, 0, 0, available_w, available_h);
+    wl_region_subtract(outside, left, top, width, height);
+    wl_surface_set_input_region(bg, outside);
+    wl_region_destroy(outside);
+    struct wp_viewport *viewport = wp_viewporter_get_viewport(viewporter, bg);
+    wp_viewport_set_destination(viewport, available_w, available_h);
+    struct wl_buffer *pixel = wl_shm_pool_create_buffer(pool, SIZE * 2, 1, 1, 4,
+                                                        WL_SHM_FORMAT_ARGB8888);
+    wl_surface_attach(bg, pixel, 0, 0);
+    wl_surface_damage(bg, 0, 0, 1, 1);
+    wl_surface_commit(bg);
   }
   wl_shm_pool_destroy(pool);
   if (!fcft_init(FCFT_LOG_COLORIZE_NEVER, false, FCFT_LOG_CLASS_ERROR))
@@ -512,7 +665,18 @@ int next_key(void) {
   }
   return GPOINTER_TO_INT(g_queue_pop_head(&keys));
 }
-void present(void) {
+void present(int remap) {
+  // A queued click belongs to the rows visible at the time of the press.
+  if (mouse_enabled && remap) {
+    hovered = -1;
+    pressed = -1;
+    for (GList *link = keys.head, *next; link; link = next) {
+      next = link->next;
+      int k = GPOINTER_TO_INT(link->data);
+      if (k >= HOVER_ROW && k < OUTSIDE)
+        g_queue_delete_link(&keys, link);
+    }
+  }
   current->busy = 1;
   wl_surface_attach(surface, current->buffer, 0, 0);
   wl_surface_damage(surface, 0, 0, INT32_MAX, INT32_MAX);
@@ -646,6 +810,7 @@ static void rounded(int x, int y, int w, int h, int radius, uint32_t color) {
 void begin(int rows) {
   while (frames[0].busy && frames[1].busy)
     dispatch();
+  visible_rows = rows;
   current = frames[0].busy ? &frames[1] : &frames[0];
   int h = px(panel_height(rows));
   int split = px(68);
@@ -692,7 +857,7 @@ static int advance_to(const struct fcft_text_run *run, int cursor) {
 
 void draw_text(int row, const uint32_t *text, int len, int cursor, int anchor,
                int selected, int muted, const char *icon) {
-  int y = row ? px(68 + panel.padding + (row - 1) * 48) : 0;
+  int y = row ? row_top(row - 1) : 0;
   int center = row ? y + px(24) : px(34);
   int x = px(panel.padding + 16);
   if (selected)

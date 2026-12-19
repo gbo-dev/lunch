@@ -20,6 +20,9 @@
 # Any installed font family, or .System for system sans-serif.
 # font: Inter
 
+# Enable hover, left-click and outside-click dismissal. The wheel is ignored.
+# mouse: false
+
 # Set false for text-only application results.
 # icons: true
 

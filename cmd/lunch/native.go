@@ -20,6 +20,9 @@ import (
 
 // Printable input is a Unicode scalar. Editing commands use negative keysyms.
 const (
+	hoverRow       = C.HOVER_ROW
+	clickRow       = C.CLICK_ROW
+	outside        = C.OUTSIDE
 	escape         = -C.XKB_KEY_Escape
 	accept         = -C.XKB_KEY_Return
 	up             = -C.XKB_KEY_Up
@@ -134,7 +137,7 @@ func openMenu(t theme, cfg config) {
 	l := cfg.Layout
 	C.open_menu(name, cfg.Background.Search.native(), cfg.Background.List.native(), C.layout{
 		width: C.int(l.Width), rows: C.int(l.Rows), padding: C.int(l.Padding), radius: C.int(l.Radius),
-	})
+	}, C.bool(cfg.Mouse))
 	C.free(unsafe.Pointer(name))
 	applyTheme(t)
 }
@@ -153,7 +156,8 @@ func nextKey() int { return int(C.next_key()) }
 func text(row int, runes []rune, cursor, anchor, selected, muted int, icon *C.char) {
 	C.draw_text(C.int(row), (*C.uint32_t)(unsafe.Pointer(unsafe.SliceData(runes))), C.int(len(runes)), C.int(cursor), C.int(anchor), C.int(selected), C.int(muted), icon)
 }
-func draw(p *picker, prompt string) {
+func draw(p *picker, prompt string) { redraw(p, prompt, true) }
+func redraw(p *picker, prompt string, remap bool) {
 	n := min(p.rows, len(p.hits)-p.first)
 	noResults := n == 0 && !p.collapsed()
 	rows := n
@@ -181,7 +185,11 @@ func draw(p *picker, prompt string) {
 		}
 		text(row+1, []rune(displayLabel(it.label)), -1, -1, sel, 0, icon)
 	}
-	C.present()
+	var reset C.int
+	if remap {
+		reset = 1
+	}
+	C.present(reset)
 }
 
 // Limit shaping work without splitting a multibyte character. Keep the

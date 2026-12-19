@@ -101,14 +101,17 @@ func TestConfigTemplate(t *testing.T) {
 	if !reflect.DeepEqual(readConfig(), defaults) {
 		t.Fatal("generated config changed defaults")
 	}
+	if defaults.Mouse {
+		t.Fatal("mouse should be disabled by default")
+	}
 	if !defaults.Icons {
 		t.Fatal("icons should be enabled by default")
 	}
-	custom := []byte("compact: true # keep this comment\nicons: false\n")
+	custom := []byte("compact: true # keep this comment\nicons: false\nmouse: true\n")
 	if err := os.WriteFile(path, custom, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if cfg := readConfig(); !cfg.Compact || cfg.Icons {
+	if cfg := readConfig(); !cfg.Compact || cfg.Icons || !cfg.Mouse {
 		t.Fatal("ignored existing config")
 	}
 	if data, err := os.ReadFile(path); err != nil || !bytes.Equal(data, custom) {

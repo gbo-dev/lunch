@@ -11,11 +11,10 @@
 
 - Evaluate the [extension proposal](adr/0002-extensions.md) with a real
   tool that outgrows plain dmenu input.
-- Consider basic mouse support if its scope and performance cost are small.
 
 ## Current behavior
 
 - Reopen Lunch to apply display and configuration changes.
 - Icon decoding supports PNG and SVG.
 - Editing works by Unicode code point. Full IME support, bidirectional editing
-  and mouse selection are omitted.
+  and mouse text selection are omitted.

@@ -136,6 +136,7 @@ type config struct {
 	Layout     layout
 	Background background
 	Compact    bool
+	Mouse      bool
 	Icons      bool
 	Font       string
 	IconTheme  string `yaml:"icon_theme"`
