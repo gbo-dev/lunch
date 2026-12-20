@@ -6,7 +6,7 @@ Built for low latency and a small memory footprint. No daemon or background inde
 
 Lunch is built locally from `main`. We don’t publish releases.
 
-[Build from source](docs/install.md) · [Controls](docs/controls.md) · [Configuration](docs/configuration.md) · [Benchmarks](docs/benchmark.md) · [Documentation](docs/README.md)
+[Build from source](docs/install.md) · [User guide](docs/guide.md) · [Settings](docs/guide.md#settings) · [Benchmarks](docs/benchmark.md) · [Documentation](docs/README.md)
 
 ![Lunch Launcher in compact mode with the Default theme](docs/images/compact.png)
 

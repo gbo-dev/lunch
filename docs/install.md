@@ -26,7 +26,7 @@ GOBIN="$HOME/.local/bin" go install -trimpath -ldflags="-s -w" ./cmd/lunch
 ```
 
 Both methods install or update `~/.local/bin/lunch`. Try it, then
-[bind a shortcut](controls.md#shortcuts).
+[bind a shortcut](guide.md#shortcuts).
 
 ```sh
 ~/.local/bin/lunch

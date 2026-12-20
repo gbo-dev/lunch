@@ -4,7 +4,7 @@ status: proposed
 
 # Run extensions on demand
 
-The existing [dmenu interface](../controls.md#dmenu) covers simple scripts.
+The existing [dmenu interface](../guide.md#dmenu) covers simple scripts.
 For richer tools, let users register a command title, keywords and executable.
 Search local metadata and start the program only when the user chooses it.
 Keep app discovery and power native.

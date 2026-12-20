@@ -3,8 +3,7 @@
 | Guide | Topics |
 | --- | --- |
 | [Install](install.md) | Build dependencies and installation |
-| [Controls](controls.md) | Keyboard shortcuts, ranking and dmenu |
-| [Configuration](configuration.md) | Compact mode, fonts, themes and power commands |
+| [User guide](guide.md) | Commands, keyboard and mouse controls, search, themes, power, dmenu and all settings |
 | [Benchmarks](benchmark.md) | Startup, filtering and memory measurements |
 | [Open work](plan.md) | Planned work and known limitations |
 
