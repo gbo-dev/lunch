@@ -3,13 +3,13 @@
 | Guide | Topics |
 | --- | --- |
 | [Install](install.md) | Build dependencies and installation |
-| [User guide](guide.md) | Commands, keyboard and mouse controls, search, themes, power, dmenu and all settings |
+| [User guide](guide.md) | Commands, shortcuts and settings |
 | [Benchmarks](benchmark.md) | Startup, filtering and memory measurements |
 | [Open work](plan.md) | Planned work and known limitations |
 
-## Architecture decisions
+## Architecture
 
-[Requirements](requirements.md) define what Lunch must meet. [ADRs](adr/) explain architectural choices and their trade-offs.
+[Requirements and performance budgets](requirements.md) · [Decision records](adr/)
 
 | Record | Status |
 | --- | --- |

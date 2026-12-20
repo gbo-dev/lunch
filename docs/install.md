@@ -1,13 +1,7 @@
 # Install Lunch
 
-## Runtime requirements
-
-Lunch needs Linux and a Wayland compositor that supports layer-shell
-(`zwlr_layer_shell_v1`).
-
-## Build from source
-
-Install the [build dependencies](#build-dependencies), then run
+Requires Linux and a Wayland compositor with layer-shell support
+(`zwlr_layer_shell_v1`). Install the [dependencies](#dependencies), then run
 
 ```sh
 git clone https://github.com/gbo-dev/lunch.git
@@ -15,27 +9,21 @@ cd lunch
 just install
 ```
 
-To update from the main branch, run `git pull --ff-only` and `just install`
-in the checkout.
+Run `~/.local/bin/lunch` or [bind a shortcut](guide.md#shortcuts).
+To update, run `git pull --ff-only && just install` in the checkout.
 
-### Without just
+## Without just
+
+Replace `just install` with
 
 ```sh
 sh scripts/bindings.sh
 GOBIN="$HOME/.local/bin" go install -trimpath -ldflags="-s -w" ./cmd/lunch
 ```
 
-Both methods install or update `~/.local/bin/lunch`. Try it, then
-[bind a shortcut](guide.md#shortcuts).
+## Dependencies
 
-```sh
-~/.local/bin/lunch
-```
-
-## Build dependencies
-
-Install the development headers as well as the libraries if your distribution
-packages them separately.
+Include development headers if packaged separately.
 
 | Dependency | Used for |
 | --- | --- |
@@ -52,8 +40,6 @@ On Arch Linux the packages are `git go gcc pkgconf wayland wayland-protocols
 libxkbcommon fcft pixman glib2 libpng resvg` and optionally `just`.
 
 ## Development
-
-`just` is optional.
 
 ```sh
 just          # List recipes

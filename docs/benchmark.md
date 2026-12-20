@@ -4,14 +4,14 @@ Run the recipes from the repository root. The [harness](../bench/run.py)
 starts a private Sway display at 1280 × 720 and 60 Hz to measure frame
 presentation consistently. Your desktop session stays untouched.
 
-Install the [build dependencies](install.md#build-dependencies), just,
+Install the [build dependencies](install.md#dependencies), just,
 Python 3, wtype and Sway linked against wlroots 0.20. The tracing helper
 needs matching wlroots and Wayland server headers. Comparisons also need
 Fuzzel. Results go to `bench/out/`.
 
 | Recipe | Purpose |
 | --- | --- |
-| `just smoke` | Test keyboard and mouse input, nested menus, toggling, ranking and desktop activation with temporary state and stubbed power commands |
+| `just smoke` | Test input, menus, ranking and app launch with stubbed power commands |
 | `just bench` | Compare dmenu at 100, 1,000 and 10,000 rows in `lunch.csv` |
 | `just bench-apps` | Compare installed app menus with icons in `apps.csv`. Escape closes each menu |
 | `just bench-report` | Review the last full dmenu comparison without rerunning it |
