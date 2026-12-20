@@ -6,6 +6,8 @@
 2. Check physical presentation and time to first compact results at the
    target refresh rate. Compare [measurements](benchmark.md) against the
    [performance budgets](requirements.md#performance-budgets).
+3. Verify mouse hover, click and outside dismissal on niri, including theme
+   previews and power confirmations. Use stub commands for power actions.
 
 ## Later
 

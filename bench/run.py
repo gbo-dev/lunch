@@ -368,8 +368,56 @@ def smoke():
             time.sleep(.04)
             sp.run(["wtype", *enter], env=session, check=True, timeout=3)
 
+        def click_row(index):
+            mouse.move(500, 154 + 48 * index)
+            mouse.click()
+
         def click_second():
-            mouse.move(500, 202)
+            click_row(1)
+
+        def type_keys(*keys):
+            sp.run(["wtype", *keys], env=session, check=True, timeout=3)
+            time.sleep(.06)
+
+        def open_theme():
+            type_keys("change theme")
+            click_row(0)
+            time.sleep(.06)
+
+        def save_theme():
+            open_theme()
+            click_row(2)
+
+        def cancel_theme():
+            open_theme()
+            mouse.move(500, 250)
+            time.sleep(.04)
+            type_keys(*cancel)
+            click_row(0)  # restored search still contains Change Theme
+            time.sleep(.06)
+            outside()
+
+        def confirm_power(index):
+            click_row(index)
+            time.sleep(.5)
+            click_second()
+
+        def cancel_power():
+            click_second()
+            time.sleep(.06)
+            click_row(0)
+
+        def hover_power():
+            click_second()
+            time.sleep(.5)
+            hover_second()
+
+        def one_row_power():
+            # The two-row surface is centered vertically at y=288.
+            mouse.move(500, 298)
+            mouse.click()
+            time.sleep(.5)
+            mouse.move(500, 346)
             mouse.click()
 
         def hover_second():
@@ -405,7 +453,24 @@ def smoke():
 
         # The second row is Shutdown in the menu and in its confirmation.
         config_path.write_text("mouse: true\n" + original)
+        check([], cancel_theme, status=1, **isolated)
+        assert saved.read_text().splitlines()[-1] == "selected: Configured"
+        check([], save_theme, **isolated)
+        assert saved.read_text().splitlines()[-1] == "selected: Midnight"
         check(["power"], double_click, status=1, PATH=runtime)
+        check(["power"], cancel_power, status=1, PATH=runtime)
+        check(["power"], hover_power, status=1, PATH=runtime)
+        for row, name in enumerate(("lock", "shutdown", "reboot", "logout")):
+            args = power[name]
+            action = ("\n".join(args) + "\n").encode()
+            check(["power"], lambda: confirm_power(row) if row else click_row(0),
+                  action, PATH=runtime)
+        config_path.write_text("mouse: true\nlayout: {rows: 1}\n")
+        check(["power"], one_row_power, b"systemctl\npoweroff\n", PATH=runtime)
+        config_path.write_text("mouse: true\n")
+        target.unlink()
+        check([], lambda: click_row(0), **isolated)
+        wait_for_file(target)
     print("Picker, mouse, compact mode, toggle, ranking, application, theme and stubbed power checks passed")
 
 

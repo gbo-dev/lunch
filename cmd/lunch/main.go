@@ -30,6 +30,7 @@ func pick(items []item, rows int, prompt string, confirm bool) int {
 func (p *picker) choose(prompt string, confirm bool, preview func(int)) int {
 	// A double-click opening confirmation must not also confirm it.
 	var allowClick time.Time
+	keyboardConfirm := false
 	if confirm {
 		allowClick = time.Now().Add(400 * time.Millisecond)
 	}
@@ -47,13 +48,18 @@ func (p *picker) choose(prompt string, confirm bool, preview func(int)) int {
 			}
 		case k >= hoverRow:
 			pos := first + k - hoverRow
-			if !confirm && pos < len(p.hits) && pos != p.pos {
+			if pos < len(p.hits) && pos != p.pos {
+				keyboardConfirm = false
 				p.selectRow(pos)
 				changed = true
 			}
 		case k == escape:
 			return -1
 		case k == accept:
+			// Pointer movement alone must never arm Enter for a power action.
+			if confirm && !keyboardConfirm {
+				return p.hits[0]
+			}
 			if len(p.hits) > 0 {
 				return p.hits[p.pos]
 			}
@@ -62,6 +68,7 @@ func (p *picker) choose(prompt string, confirm bool, preview func(int)) int {
 				changed = p.paste(clipboardText())
 			}
 		case !confirm || k == up || k == down:
+			keyboardConfirm = confirm && k == down
 			changed = p.edit(k)
 		}
 		if changed {
@@ -131,8 +138,13 @@ func power(cfg config) {
 	if len(items) == 0 {
 		fail("no power commands available")
 	}
+	rows := cfg.Layout.Rows
+	if cfg.Mouse {
+		// Reserve space for both confirmation buttons even in a one-row layout.
+		cfg.Layout.Rows = max(rows, 2)
+	}
 	openMenu(themeOptions(cfg.Theme).current().Colors, cfg)
-	index := pick(items, cfg.Layout.Rows, "Power", false)
+	index := pick(items, rows, "Power", false)
 	name := items[index].label
 	if name != "Lock" && pick([]item{entry("Cancel"), entry(name)}, cfg.Layout.Rows, name+"?", true) == 0 {
 		os.Exit(1)

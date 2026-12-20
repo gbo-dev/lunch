@@ -11,7 +11,7 @@ Fuzzel. Results go to `bench/out/`.
 
 | Recipe | Purpose |
 | --- | --- |
-| `just smoke` | Test keyboard input, toggling, ranking and desktop activation with temporary state and stubbed power commands |
+| `just smoke` | Test keyboard and mouse input, nested menus, toggling, ranking and desktop activation with temporary state and stubbed power commands |
 | `just bench` | Compare dmenu at 100, 1,000 and 10,000 rows in `lunch.csv` |
 | `just bench-apps` | Compare installed app menus with icons in `apps.csv`. Escape closes each menu |
 | `just bench-report` | Review the last full dmenu comparison without rerunning it |
